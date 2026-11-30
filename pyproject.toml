@@ -13,9 +13,6 @@ dependencies = [
     "PySide6-Essentials>=6.7",
 ]
 
-[project.optional-dependencies]
-icone = ["Pillow"]          # só para tools/gerar_icone.py
-
 [project.scripts]
 tokencontroller = "tokencontroller.cli:main"
 

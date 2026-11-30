@@ -14,6 +14,8 @@
 - O histórico não grava mais a mesma leitura duas vezes.
 
 **Novidades**
+- Ícone novo: dois anéis como os do painel (sessão e semana), com desenho próprio para os tamanhos
+  pequenos da barra de tarefas e da bandeja.
 - `TokenController.exe`: um arquivo só, roda sem instalar Python (gerado por `scripts\gerar_exe.bat`).
   "Iniciar com o Windows" aponta para o próprio `.exe`.
 - Log em arquivo: `%APPDATA%\TokenController\tokencontroller.log` (bandeja → Abrir log). Registra

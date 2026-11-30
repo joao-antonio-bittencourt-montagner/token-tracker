@@ -78,7 +78,7 @@ No Windows (scripts na pasta `scripts\`):
 - ou dê duplo clique em `TokenController.pyw` na raiz (abre sem janela de console).
 
 O ícone fica em `tokencontroller/resources/icone.ico` e é gerado por `tools/gerar_icone.py`
-(só esse script usa Pillow: `pip install -e .[icone]`).
+(desenhado com o próprio PySide6, um desenho para cada tamanho; `--comparar` mostra as opções de estilo).
 
 ### Usando o painel
 
