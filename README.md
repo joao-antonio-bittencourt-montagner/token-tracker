@@ -7,7 +7,7 @@ e **quantos tokens o Claude Code está gastando**. Código aberto (MIT), sem dep
 ┌────────────────────────────────────────────┐
 │ ● TokenController          ⟳ ≡ ⚙ ×        │
 │ SESSÃO (janela de 5h)           65%        │
-│ █████████████░░░░░░░                       │
+│ █████████████                              │
 │ reseta em 1h 59min (seg 12:11)             │
 │ SEMANAL                         39%        │
 │ ███████▌                                   │
