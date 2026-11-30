@@ -1,23 +1,16 @@
 # TokenController
 
 Painel pequeno, sempre no topo, que mostra **quanto do seu limite do Claude você já usou**
-e **quantos tokens o Claude Code está gastando**. Código aberto (MIT), sem dependências.
+(sessão de 5h e semana) e **quantos tokens o Claude Code está gastando**. Código aberto (MIT).
 
-```
-┌──────────────────────────────────────┐
-│ ● TokenController          ⟳ ≡ ⚙ ×  │
-│ SESSÃO (janela de 5h)           65%  │
-│ █████████████░░░░░░░                 │
-│ reseta em 1h 59min (seg 12:11)       │
-│ SEMANAL                         39%  │
-│ ███████▌│░░░░░░░░░░░                 │
-│ reseta em 4d 2h (sex 09:40) · ritmo +6 pts │
-│ ──────────────────────────────────── │
-│ Claude Code  5h: 87,7 mil · hoje: 175 mil │
-│ saída hoje 3,3 mil · 4 respostas     │
-│ plano há 2 min · lido há 4s          │
-└──────────────────────────────────────┘
-```
+<p>
+  <img src="docs/painel.png" alt="Painel completo" width="340">
+  &nbsp;
+  <img src="docs/painel-compacto.png" alt="Painel compacto" width="320">
+</p>
+
+<sub>Prints com dados de demonstração (gerados por <code>tools/gerar_prints.py</code>).
+Novidades de cada versão em <a href="CHANGELOG.md">CHANGELOG.md</a>.</sub>
 
 ## Por que confiar
 
@@ -28,9 +21,9 @@ e **quantos tokens o Claude Code está gastando**. Código aberto (MIT), sem dep
   (`~/.claude/.credentials.json`). O token é só lido: nunca é copiado, salvo, exibido ou renovado
   pelo programa. Quando vence, basta abrir o Claude Code, que ele mesmo renova.
 - **User-Agent honesto** (`TokenController/...`): o programa não finge ser o Claude Code.
-- **Nenhuma dependência.** Só a biblioteca padrão do Python.
+- **Uma dependência só:** PySide6 (a interface). A rede usa a biblioteca padrão do Python.
 - **Não lê o conteúdo das conversas.** Dos logs do Claude Code ele extrai apenas horário,
-  modelo, projeto e contadores de tokens (`code_logs.py`, função `parse_line`).
+  modelo, projeto e contadores de tokens (`sources/code_logs.py`, função `parse_line`).
 - Quer zero rede? Em ⚙ escolha **"Só local"** (ou `"data_source": "local"` no config.json).
 
 > O endpoint de uso **não é documentado** pela Anthropic. Se ele mudar ou bloquear a consulta,
@@ -77,14 +70,23 @@ O ícone fica em `tokencontroller/resources/icone.ico` e é gerado por `tools/ge
 
 ### Usando o painel
 
-- Arraste para mover (a posição é salva).
-- **Clique duplo** ou **≡**: janela de detalhes com gráfico do histórico (6h / 24h / 7d / 30d),
-  tokens por dia, por modelo e por projeto.
-- **Botão direito**: menu (atualizar, detalhes, configurações, sempre no topo, sair).
-- **⚙**: limites de aviso (padrão 70% e 90%), opacidade, intervalo, pastas alternativas.
-- O traço branco na barra semanal é onde você "deveria" estar se gastasse por igual na semana.
-  "ritmo +6 pts" = 6 pontos acima disso.
-- Alertas aparecem no canto da tela ao cruzar o aviso/crítico e quando a janela zera.
+- **Anéis:** % usado da sessão (5h) e da semana, com o horário do reset embaixo. A cor muda ao passar
+  do nível de aviso (padrão 70%) e do crítico (90%).
+- **Ponto branco no anel da semana:** onde você "deveria" estar se gastasse por igual na semana.
+  "11 pts abaixo do ritmo" = 11 pontos percentuais abaixo disso.
+- **Aviso laranja** ("Nesse ritmo a sessão chega a 100% em ~1h 23min"): aparece quando, no consumo
+  da última hora, o limite acaba **antes** do reset. A contagem anda com o relógio; se o servidor
+  ficar mais de 10 min sem responder, o aviso fica apagado e mostra a idade dos dados.
+- **Botões:** ⟳ atualizar · gráfico = **detalhes** (visão geral, histórico do plano, tokens do
+  Claude Code por dia/modelo/projeto, fontes de dados) · ⚙ configurações · — modo compacto (no compacto, ▭ volta ao completo) ·
+  × esconder (continua na bandeja; clique no ícone da bandeja para reabrir).
+- **Mover e redimensionar:** arraste o painel; arraste as bordas ou use **Ctrl + roda do mouse**
+  para mudar o tamanho (ou botão direito → Tamanho). Ao soltar, ele se encaixa na área útil da tela,
+  sem ficar atrás da barra de tarefas. Posição, tamanho e modo são salvos.
+- **Botão direito:** atualizar, detalhes, configurações, modo compacto/completo, tamanho, esconder, sair.
+- **Bandeja:** o ícone mostra o % da sessão. Notificações ao passar do aviso/crítico e quando a
+  janela renova.
+- **Uma cópia só:** abrir o programa de novo fecha a cópia que estava aberta e abre uma nova.
 
 ## Abrir no IntelliJ IDEA
 
@@ -103,7 +105,8 @@ TokenController/
 ├── pyproject.toml          nome, versão, dependências e comandos (equivale ao package.json)
 ├── TokenController.pyw     clique duplo abre o painel
 ├── scripts/                .bat/.ps1 do Windows (atalho, iniciar com Windows, dependências, diagnóstico)
-├── tools/                  ferramentas de desenvolvimento (gerar_icone.py)
+├── tools/                  ferramentas de desenvolvimento (gerar_icone.py, gerar_prints.py)
+├── docs/                   imagens do README
 ├── tests/                  testes (unittest)
 └── tokencontroller/        o pacote
     ├── __main__.py         permite "python -m tokencontroller"
@@ -114,6 +117,7 @@ TokenController/
     │   ├── config.py       config.json (com valores padrão)
     │   ├── paths.py        caminhos por sistema operacional + recursos do pacote
     │   ├── fmt.py          formatação pt-BR
+    │   ├── log.py          log em arquivo (%APPDATA%\TokenController\tokencontroller.log)
     │   └── timeutil.py     datas (início do dia etc.)
     ├── sources/            de onde vêm os dados
     │   ├── api.py          servidor da Anthropic (exato, fonte principal; única rede do programa)
@@ -130,8 +134,8 @@ Regra de dependência: `core` não importa nada do projeto → `sources` usa só
 
 ## Ideias para evoluir
 
+- Executável `.exe` (PyInstaller) para usar sem instalar Python.
 - Estimativa de custo em US$ por modelo (adicionar uma tabela de preços editável no `config.json`).
-- Ícone na bandeja do sistema (exigiria `pystray`, uma dependência externa).
 - Exportar o histórico para CSV.
 
 ## Licença

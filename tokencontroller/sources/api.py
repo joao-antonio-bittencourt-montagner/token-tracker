@@ -25,12 +25,13 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List, Optional, Tuple
 
+from .. import __version__
 from ..core import log
 
 _log = log.get(__name__)
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
-DEFAULT_UA = "TokenController/1.1 (monitor local; +github)"
+DEFAULT_UA = f"TokenController/{__version__} (monitor local; +github)"
 
 
 @dataclass
