@@ -159,6 +159,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(c2.last.five_pct, c.last.five_pct)
         self.assertIn("429", c2.last.error)
 
+    def test_second_process_reuses_fresh_reading(self):
+        cache = os.path.join(self.root, "last_usage.json")
+        a = ApiUsageClient(url=self.url, cache_path=cache)
+        b = ApiUsageClient(url=self.url, cache_path=cache)   # outro processo (ex.: `report` com o painel aberto)
+        self.assertTrue(a.fetch([self.root]).ok)
+        r = b.fetch([self.root])
+        self.assertTrue(r.ok)
+        self.assertEqual(r.five_pct, 57)
+        self.assertEqual(len(Fake.seen), 1)              # B não consultou o servidor
+
+    def test_process_in_429_wait_picks_up_newer_reading(self):
+        cache = os.path.join(self.root, "last_usage.json")
+        a = ApiUsageClient(url=self.url, cache_path=cache)
+        b = ApiUsageClient(url=self.url, cache_path=cache)
+        Fake.mode = "429"
+        now = time.time()
+        b.fetch([self.root], now)                       # B leva 429 e fica esperando
+        self.assertFalse(b.due(now + 60))
+        Fake.mode = "ok"
+        self.assertTrue(a.fetch([self.root], now + 60).ok)   # A consegue ler depois
+        r = b.fetch([self.root], now + 61)
+        self.assertTrue(r.ok)                           # B mostra a leitura nova em vez de ficar "há 19 min"
+        self.assertEqual(r.error, "")
+        self.assertEqual(len(Fake.seen), 2)             # e não insistiu no servidor durante a espera
+
     def test_service_uses_server_and_writes_history(self):
         os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = self.root
         from tokencontroller.core.config import Config

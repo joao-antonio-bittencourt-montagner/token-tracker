@@ -45,13 +45,28 @@ class Gauge:
     reset_at: Optional[int] = None      # epoch ms (estimado)
     reset_exact: bool = False           # True quando o início da janela foi visto com clareza
     burn_per_hour: float = 0.0          # quantos % por hora está consumindo agora
-    eta_ms: Optional[int] = None        # tempo até chegar em 100% nesse ritmo
+    eta_ms: Optional[int] = None        # tempo até chegar em 100% nesse ritmo (contado da leitura)
+    full_at: Optional[int] = None       # epoch ms em que chega a 100% nesse ritmo (leitura + eta_ms)
     pace: Optional[float] = None        # (semanal) % usado - % "ideal" para este ponto da semana
     already_reset: bool = False         # a janela estimada já passou -> provavelmente zerou
 
     @property
     def remaining(self) -> float:
         return max(0.0, 100.0 - self.value)
+
+    def project(self, burn_per_hour: float, read_at_ms: int) -> None:
+        """Calcula a previsão de 100% a partir de uma leitura feita em `read_at_ms`."""
+        self.burn_per_hour = burn_per_hour
+        if burn_per_hour > 0.05 and self.value < 100:
+            self.eta_ms = int(self.remaining / burn_per_hour * HOUR_MS)
+            self.full_at = read_at_ms + self.eta_ms
+
+    def eta_in_ms(self, now_ms: Optional[int] = None) -> Optional[int]:
+        """Quanto falta, a partir de agora, para chegar a 100% nesse ritmo (anda junto com o relógio)."""
+        if self.full_at is None:
+            return None
+        now_ms = now_ms if now_ms is not None else int(time.time() * 1000)
+        return max(0, self.full_at - now_ms)
 
     def reset_in_ms(self, now_ms: Optional[int] = None) -> Optional[int]:
         if self.reset_at is None:
@@ -231,7 +246,6 @@ def _gauge(rows: List[Tuple[int, float]], span_ms: int, now_ms: int,
             g.value = 0.0
             g.reset_at = None
             return g
-    g.burn_per_hour = burn_rate(rows, now_ms, burn_windows[0]) or burn_rate(rows, now_ms, burn_windows[1])
-    if g.burn_per_hour > 0.05 and g.value < 100:
-        g.eta_ms = int(g.remaining / g.burn_per_hour * HOUR_MS)
+    g.project(burn_rate(rows, now_ms, burn_windows[0]) or burn_rate(rows, now_ms, burn_windows[1]),
+              read_at_ms=rows[-1][0])
     return g

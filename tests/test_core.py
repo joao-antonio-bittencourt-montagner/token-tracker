@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tokencontroller.core import fmt  # noqa: E402
 from tokencontroller.sources.code_logs import CodeLogScanner, parse_line, short_model  # noqa: E402
 from tokencontroller.core.config import Config  # noqa: E402
-from tokencontroller.sources.desktop import FIVE_HOURS_MS, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
+from tokencontroller.sources.desktop import FIVE_HOURS_MS, Gauge, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
 
 MIN = 60_000
 
@@ -172,6 +172,27 @@ class CodeLogTests(unittest.TestCase):
     def test_no_roots(self):
         u = CodeLogScanner([]).scan()
         self.assertIn("não encontrada", u.error)
+
+
+class ForecastTests(unittest.TestCase):
+    def test_eta_counts_down_from_reading_time(self):
+        g = Gauge(value=47.0)
+        read_at = 1_000_000_000
+        g.project(burn_per_hour=19.6, read_at_ms=read_at)      # 53% restantes / 19,6 %/h ~= 2h42
+        self.assertAlmostEqual(g.eta_ms / 60000, 162, delta=1)
+        self.assertEqual(g.eta_in_ms(read_at), g.eta_ms)
+        # 16 min depois, sem leitura nova: a previsão anda junto com o relógio
+        self.assertEqual(g.eta_in_ms(read_at + 16 * MIN), g.eta_ms - 16 * MIN)
+        # nunca fica negativa
+        self.assertEqual(g.eta_in_ms(read_at + 10 * 3600 * 1000), 0)
+
+    def test_no_forecast_when_idle_or_full(self):
+        g = Gauge(value=40.0)
+        g.project(burn_per_hour=0.0, read_at_ms=0)
+        self.assertIsNone(g.eta_in_ms(0))
+        g = Gauge(value=100.0)
+        g.project(burn_per_hour=30.0, read_at_ms=0)
+        self.assertIsNone(g.eta_in_ms(0))
 
 
 class MiscTests(unittest.TestCase):

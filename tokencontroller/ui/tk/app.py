@@ -250,8 +250,9 @@ class App:
                     sub = f"reseta em {approx}{fmt.duration(g.reset_in_ms(now_ms))}"
                     if g.reset_at:
                         sub += f" ({fmt.when(g.reset_at)})"
-                    if g.eta_ms is not None and g.reset_at and g.eta_ms < g.reset_in_ms(now_ms):
-                        sub += f" · 100% em ~{fmt.duration(g.eta_ms)}!"
+                    eta = g.eta_in_ms(now_ms)
+                    if eta is not None and g.reset_at and eta < g.reset_in_ms(now_ms):
+                        sub += f" · 100% em ~{fmt.duration(eta)}!"
                 marker = None
                 if key == "sd" and g.pace is not None:
                     marker = g.value - g.pace

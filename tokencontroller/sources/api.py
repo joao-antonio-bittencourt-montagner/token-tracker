@@ -189,8 +189,22 @@ class ApiUsageClient:
         if not self._backoff:
             self._next_at = 0.0
 
+    def _adopt_shared(self) -> bool:
+        """Usa a leitura que outro processo (painel, `report`...) gravou no cache, se for mais nova."""
+        cached = self._load_cache()
+        if cached is None:
+            return False
+        if self.last is not None and self.last.ok and (self.last.fetched_at or 0) >= (cached.fetched_at or 0):
+            return False
+        self.last = cached
+        return True
+
     def fetch(self, roots: List[str], now: Optional[float] = None) -> ApiResult:
         now = now if now is not None else time.time()
+        # Todos usam o mesmo login e o servidor só aceita ~1 consulta a cada 2 min: se outro processo
+        # acabou de consultar, aproveita a leitura dele em vez de gastar outra (e levar 429).
+        if self._adopt_shared() and now - (self.last.fetched_at or 0) < self.interval:
+            self._next_at = max(self._next_at, (self.last.fetched_at or now) + self.interval)
         if not self.due(now) and self.last is not None:
             return self.last
         token, exp, err = read_token(roots)

@@ -127,9 +127,8 @@ class UsageService:
                 g.already_reset, g.value, g.reset_at = True, 0.0, None
                 return g
             # só considera amostras desta janela (depois do último reset)
-            g.burn_per_hour = burn_rate(rows, now_ms, windows[0]) or burn_rate(rows, now_ms, windows[1])
-            if g.burn_per_hour > 0.05 and g.value < 100:
-                g.eta_ms = int(g.remaining / g.burn_per_hour * HOUR_MS)
+            g.project(burn_rate(rows, now_ms, windows[0]) or burn_rate(rows, now_ms, windows[1]),
+                      read_at_ms=fetched_ms)
             return g
 
         st = PlanStatus(ok=True, source="servidor", org="servidor", orgs=["servidor"],

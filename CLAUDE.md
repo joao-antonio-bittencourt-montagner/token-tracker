@@ -44,4 +44,13 @@ Windows 11 é o alvo. Pasta: `C:\Jmj Desenvolvimento\Workspace-claude\TokenContr
    prévia com `UsageService` real consulta o servidor e pode tomar 429.
 2. Objetivo do João: interface **bonita e agradável**, "o máximo possível". Tema escuro, destaque laranja #d97757.
 3. Projeto reorganizado em pacotes (30/11/2026). Sem repositório remoto configurado.
+   "App fecha do nada" (30/11/2026) era o painel ATRÁS da barra de tarefas (salvo em y=1014, sobre ela; a barra
+   também é topmost e passa na frente ao ganhar foco) + várias cópias abertas. Correção: `Panel.keep_on_screen()`
+   (encaixa na `availableGeometry` ao soltar/redimensionar/abrir/mudar monitor) e instância única via
+   `QLocalServer` (`INSTANCE_KEY` em `ui/qt/app.py`). Pedido do João: a cópia NOVA sempre substitui as antigas
+   (`_close_running_instances`: a antiga responde o PID, salva e sai; se travar ~3 s, `taskkill /F`).
+   Servidor aceita ~1 consulta/2 min por login: com várias cópias, a perdedora entrava em backoff de 429 até 15 min
+   ("atualizado há 19 min"). `ApiUsageClient._adopt_shared()` agora reaproveita a leitura de outro processo via
+   `last_usage.json`. Previsão de 100%: `Gauge.full_at`/`eta_in_ms(now)` (conta a partir de agora; a UI mostra
+   apagada com a idade se a leitura tem > 10 min, `STALE_FORECAST_S`).
 4. Ideias: estimativa de custo em US$ por modelo, exportar CSV, empacotar .exe com PyInstaller.

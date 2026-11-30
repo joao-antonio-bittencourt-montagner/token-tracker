@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import getpass
 import os
+import re
+import signal
+import subprocess
 import sys
 import threading
+import time
 from typing import Optional
 
 from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from ...core.config import Config
@@ -16,6 +22,9 @@ from ...core.paths import resource
 from ...service import Snapshot, UsageService
 from . import theme as T
 from .panel import Panel
+
+# Canal local (named pipe no Windows) para manter uma cópia só por usuário. Nada sai da máquina.
+INSTANCE_KEY = "TokenController-" + re.sub(r"\W", "_", getpass.getuser())
 
 
 class Bridge(QObject):
@@ -102,6 +111,8 @@ class QtApp:
         threading.Thread(target=self._worker, daemon=True).start()
         self.tick = QTimer(interval=15_000, timeout=lambda: self._render(alerts=False))
         self.tick.start()
+        self._watch_screens()
+        self._listen_for_instances()
         self.panel.show()
 
     # ------------------------------------------------------------------ janela
@@ -119,12 +130,45 @@ class QtApp:
         screen = self.qapp.primaryScreen().availableGeometry()
         if self.cfg.x is not None and self.cfg.y is not None:
             x, y = int(self.cfg.x), int(self.cfg.y)
-            # garante que continua visível se a resolução mudou
-            if not any(s.availableGeometry().contains(x + 40, y + 40) for s in self.qapp.screens()):
-                x, y = screen.right() - self.panel.width() - 10, screen.top() + 40
         else:
             x, y = screen.right() - self.panel.width() - 10, screen.top() + 40
         self.panel.move(x, y)
+        # posição salva pode ter ficado fora da tela ou sobre a barra de tarefas (resolução, monitor desligado...)
+        if self.panel.keep_on_screen():
+            self._save_pos(self.panel.x(), self.panel.y())
+
+    def _watch_screens(self):
+        """Monitor desligado/ligado ou barra de tarefas mudou de tamanho/lugar: reencaixa o painel."""
+        def refit(*_):
+            if self.panel.keep_on_screen():
+                self._save_pos(self.panel.x(), self.panel.y())
+
+        def watch(s):
+            s.availableGeometryChanged.connect(lambda *_: QTimer.singleShot(0, refit))
+
+        for s in self.qapp.screens():
+            watch(s)
+        self.qapp.screenAdded.connect(watch)
+        self.qapp.screenRemoved.connect(lambda *_: QTimer.singleShot(0, refit))
+
+    def _listen_for_instances(self):
+        """Uma cópia aberta depois conecta aqui: esta responde com o PID, salva o estado e se fecha."""
+        self._ipc = QLocalServer()
+        QLocalServer.removeServer(INSTANCE_KEY)          # sobra de execução anterior (Linux/macOS)
+        if not self._ipc.listen(INSTANCE_KEY):
+            return
+
+        def on_connection():
+            conn = self._ipc.nextPendingConnection()
+            if conn is None:
+                return
+            conn.write(str(os.getpid()).encode())
+            conn.flush()
+            conn.waitForBytesWritten(500)
+            self._ipc.close()            # para de aceitar conexões; a nova cópia passa a escutar
+            QTimer.singleShot(0, self.quit)
+
+        self._ipc.newConnection.connect(on_connection)
 
     def _save_pos(self, x, y):
         self.cfg.x, self.cfg.y = x, y
@@ -150,8 +194,13 @@ class QtApp:
         if self.panel.isVisible():
             self.hide_panel()
         else:
-            self.panel.show()
-            self.panel.raise_()
+            self.show_panel()
+
+    def show_panel(self):
+        self.panel.show()
+        self.panel.keep_on_screen()
+        self.panel.raise_()
+        self.panel.activateWindow()
 
     def hide_panel(self):
         if self.tray is None:
@@ -254,5 +303,73 @@ class QtApp:
         return self.qapp.exec()
 
 
+def _close_running_instances(max_rounds: int = 10) -> int:
+    """Fecha toda cópia do TokenController que estiver aberta. Devolve quantas foram fechadas.
+
+    Cada cópia responde com o PID e sai sozinha (salvando a posição). Se não sair em ~3 s
+    (travada), o processo é encerrado à força.
+    """
+    closed = 0
+    for _ in range(max_rounds):
+        sock = QLocalSocket()
+        sock.connectToServer(INSTANCE_KEY)
+        if not sock.waitForConnected(500):
+            break                                   # ninguém escutando: não há outra cópia
+        pid = None
+        if sock.waitForReadyRead(1500):
+            try:
+                pid = int(bytes(sock.readAll()).decode().strip())
+            except ValueError:
+                pid = None
+        sock.disconnectFromServer()
+        if pid is not None and pid != os.getpid():
+            if not _wait_exit(pid, 3.0):
+                _kill(pid)
+                _wait_exit(pid, 2.0)
+        closed += 1
+    return closed
+
+
+def _pid_alive(pid: int) -> bool:
+    if os.name == "nt":
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        h = k32.OpenProcess(0x1000 | 0x00100000, False, pid)   # QUERY_LIMITED_INFORMATION | SYNCHRONIZE
+        if not h:
+            return False
+        try:
+            return k32.WaitForSingleObject(h, 0) == 0x102           # WAIT_TIMEOUT = ainda rodando
+        finally:
+            k32.CloseHandle(h)
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _wait_exit(pid: int, timeout: float) -> bool:
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if not _pid_alive(pid):
+            return True
+        time.sleep(0.1)
+    return not _pid_alive(pid)
+
+
+def _kill(pid: int) -> None:
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:
+            os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
 def run() -> int:
+    QApplication.instance() or QApplication(sys.argv)
+    _close_running_instances()                      # a cópia nova sempre substitui as antigas
     return QtApp(Config.load()).run()

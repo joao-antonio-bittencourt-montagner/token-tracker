@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QLayout, QMenu,
                                QStackedWidget, QVBoxLayout, QWidget)
 
@@ -26,6 +26,7 @@ SHADOW = 14                 # margem transparente em volta do cartão (sombra + 
 GRIP = SHADOW + 4           # distância da borda da janela que conta como "borda" para redimensionar
 BASE_W = {False: 330, True: 300}   # largura do cartão na escala 1.0 (completo / compacto)
 SCALE_MIN, SCALE_MAX = 0.75, 2.0
+STALE_FORECAST_S = 10 * 60   # leitura mais velha que isso: previsão de 100% aparece apagada, com a idade
 PRESETS = (("Pequeno", 0.85), ("Normal", 1.0), ("Grande", 1.25), ("Muito grande", 1.5))
 
 
@@ -318,6 +319,42 @@ class Panel(QWidget):
         self._relayout()
         if emit:
             self.scale_changed.emit(k)
+            if self.isVisible() and self.keep_on_screen():
+                self.moved.emit(self.x(), self.y())
+
+    # ------------------------------------------------------------------ posição
+    def keep_on_screen(self) -> bool:
+        """Encaixa o cartão na área útil do monitor mais próximo (fora da barra de tarefas).
+
+        Por cima da barra de tarefas o painel some: ela também é "sempre no topo" e, ao ganhar foco
+        (clique, notificação, relógio), passa na frente dele. Devolve True se precisou mover.
+        """
+        card = self.geometry().adjusted(SHADOW, SHADOW, -SHADOW, -SHADOW)
+        screens = QGuiApplication.screens()
+        if not screens:
+            return False
+        c = card.center()
+
+        def dist(s):
+            g = s.availableGeometry()
+            dx = max(g.left() - c.x(), 0, c.x() - g.right())
+            dy = max(g.top() - c.y(), 0, c.y() - g.bottom())
+            return dx * dx + dy * dy
+
+        area = min(screens, key=dist).availableGeometry()
+        dx = dy = 0
+        if card.right() > area.right():
+            dx = area.right() - card.right()
+        if card.left() + dx < area.left():
+            dx = area.left() - card.left()
+        if card.bottom() > area.bottom():
+            dy = area.bottom() - card.bottom()
+        if card.top() + dy < area.top():
+            dy = area.top() - card.top()
+        if dx or dy:
+            self.move(self.x() + dx, self.y() + dy)
+            return True
+        return False
 
     def _relayout(self) -> None:
         page = self.stack.currentWidget()
@@ -362,6 +399,7 @@ class Panel(QWidget):
             scr = self.screen().availableGeometry() if self.screen() else None
             if scr is not None and old.center().x() > scr.center().x():
                 self.move(old.right() - self.width() + 1, old.y())
+            self.keep_on_screen()
             self.moved.emit(self.x(), self.y())
         if emit:
             self.compact_toggled.emit(compact)
@@ -400,12 +438,19 @@ class Panel(QWidget):
         # aviso de "vai estourar antes do reset"
         msg, color = "", T.WARN
         if p.ok:
+            age = p.age_seconds(now_ms)
+            old_data = age is not None and age > STALE_FORECAST_S
             for name, g in (("sessão", p.five_hour), ("semana", p.weekly)):
                 rest = g.reset_in_ms(now_ms)
-                if g.eta_ms is not None and rest is not None and g.eta_ms < rest and not g.already_reset:
-                    msg = f"Nesse ritmo a {name} chega a 100% em ~{fmt.duration(g.eta_ms)}"
-                    if g.value >= crit:
-                        color = T.CRIT
+                eta = g.eta_in_ms(now_ms)           # contado de agora, não da leitura
+                if eta is not None and rest is not None and eta < rest and not g.already_reset:
+                    if old_data:
+                        # sem leitura nova: o número não é confiável, mostra apagado e diz a idade
+                        msg, color = f"{name.capitalize()}: 100% em ~{fmt.duration(eta)}? · sem leitura {fmt.age(age)}", T.MUTED
+                    else:
+                        msg = f"Nesse ritmo a {name} chega a 100% em ~{fmt.duration(eta)}"
+                        if g.value >= crit:
+                            color = T.CRIT
                     break
         if stale:
             msg, color = f"Valores de {fmt.when(p.updated_at)} - o Claude Desktop não atualizou desde então", T.MUTED
@@ -526,9 +571,11 @@ class Panel(QWidget):
         if self._resize is not None:
             self._resize = None
             self.scale_changed.emit(self.scale)
+            self.keep_on_screen()
             self.moved.emit(self.x(), self.y())
         elif self._drag is not None:
             self._drag = None
+            self.keep_on_screen()           # pode arrastar livremente; ao soltar, encaixa na tela
             self.moved.emit(self.x(), self.y())
 
     def leaveEvent(self, _e):
