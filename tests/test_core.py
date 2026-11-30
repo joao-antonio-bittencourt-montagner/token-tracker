@@ -45,9 +45,21 @@ class PlanUsageTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_missing_file(self):
-        st = PlanUsageReader(self.path).read()
+        from unittest import mock
+
+        with mock.patch.object(sys, "executable", r"C:\Python\python.exe"):
+            st = PlanUsageReader(self.path).read()
         self.assertFalse(st.ok)
         self.assertIn("não encontrado", st.error)
+
+    def test_missing_file_with_store_python_explains_why(self):
+        from unittest import mock
+
+        store = r"C:\Users\x\AppData\Local\Microsoft\WindowsApps\python.exe"
+        with mock.patch.object(sys, "executable", store):
+            st = PlanUsageReader(self.path).read()
+        self.assertFalse(st.ok)
+        self.assertIn("Microsoft Store", st.error)
 
     def test_window_from_zero_gives_exact_reset(self):
         now = 1_800_000_000_000

@@ -1,0 +1,57 @@
+# Ao enviar uma tag de versão (ex.: git push origin v1.2.0):
+#   confere se a tag bate com __version__, roda os testes, gera o TokenController.exe
+#   e cria a Release no GitHub com as notas do CHANGELOG.md e o .exe anexado.
+# Se a Release já existir (criada à mão), só anexa/substitui o .exe.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write      # criar a Release e anexar o .exe
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash      # bash do runner: redirecionamento sem mexer na codificação (acentos das notas)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Conferir versão e extrair notas
+        run: python tools/notas_da_versao.py "${{ github.ref_name }}" --conferir > notas.md
+
+      - name: Instalar dependências
+        run: python -m pip install -e . pyinstaller
+
+      - name: Testes
+        run: python -m unittest discover -s tests
+
+      - name: Gerar o .exe
+        run: python -m PyInstaller --noconfirm --clean TokenController.spec
+
+      - name: Publicar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/TokenController.exe --clobber
+          else
+            gh release create "$TAG" dist/TokenController.exe --title "TokenController ${TAG#v}" --notes-file notas.md
+          fi
+
+      - name: Guardar o .exe como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: TokenController-${{ github.ref_name }}
+          path: dist/TokenController.exe

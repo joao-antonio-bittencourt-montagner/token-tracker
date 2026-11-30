@@ -1,5 +1,7 @@
 # TokenController
 
+[![testes](https://github.com/joao-antonio-bittencourt-montagner/token-tracker/actions/workflows/testes.yml/badge.svg)](https://github.com/joao-antonio-bittencourt-montagner/token-tracker/actions/workflows/testes.yml)
+
 Painel pequeno, sempre no topo, que mostra **quanto do seu limite do Claude você já usou**
 (sessão de 5h e semana) e **quantos tokens o Claude Code está gastando**. Código aberto (MIT).
 

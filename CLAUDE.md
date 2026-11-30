@@ -33,8 +33,12 @@ Windows 11 é o alvo. Dados específicos da máquina do autor ficam em `CLAUDE.l
 - `.exe`: `scripts\gerar_exe.bat` (venv em `.venv\`, receita `TokenController.spec`: onefile, sem console,
   sem tkinter, sem UPX) -> `dist\TokenController.exe` (~40 MB). Rodando como exe, `core.paths.is_frozen()` é True
   e `launch_command()` devolve o próprio exe (autostart). Onefile = 2 processos (lançador + programa), normal.
+- CI (`.github/workflows/`): `testes.yml` em todo push/PR, Windows, Python 3.9 e 3.13 sem PySide6 + 3.15 com
+  PySide6 (testes das interfaces são pulados sem a lib). `release.yml` em tag `v*`: confere tag == `__version__`
+  (`tools/notas_da_versao.py --conferir`), testa, gera o .exe e cria a Release com as notas do CHANGELOG.
+  Testes não podem depender de qual Python roda (ex.: Python da Store muda mensagens; use mock de sys.executable).
 - Nova versão: subir `tokencontroller/__init__.py` (`__version__`, o User-Agent usa ele), escrever no
-  `CHANGELOG.md` e, se a interface mudou, `python tools/gerar_prints.py` (refaz `docs/*.png` com dados de demo).
+  `CHANGELOG.md` (teste exige a seção) e, se a interface mudou, `python tools/gerar_prints.py` (refaz `docs/*.png` com dados de demo).
 - Testes: `python -m unittest discover -s tests -v` (26 testes; `test_api.py` usa servidor HTTP falso local).
 
 ## Decisões já tomadas (não reverter sem perguntar)
