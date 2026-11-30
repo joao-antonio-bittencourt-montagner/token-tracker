@@ -25,11 +25,92 @@ def app_dir() -> str:
     return path
 
 
+DESKTOP_FILE_NAME = "plan-usage-history.json"
+
+
+def desktop_data_dirs() -> List[str]:
+    """Pastas de dados do Claude Desktop (instalador normal e Microsoft Store)."""
+    dirs = [os.path.join(user_data_root(), "Claude")]
+    if sys.platform.startswith("win"):
+        local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        pkgs = os.path.join(local, "Packages")
+        try:
+            names = sorted(n for n in os.listdir(pkgs) if n.lower().startswith("claude_"))
+        except OSError:
+            names = []
+        for n in names:
+            dirs.append(os.path.join(pkgs, n, "LocalCache", "Roaming", "Claude"))
+            dirs.append(os.path.join(pkgs, n, "LocalCache", "Local", "Claude"))
+        # versão da Store que "saiu" do sandbox: %LOCALAPPDATA%\Claude-Data\claude_<id>\
+        data = os.path.join(local, "Claude-Data")
+        try:
+            subs = sorted(os.listdir(data))
+        except OSError:
+            subs = []
+        dirs += [os.path.join(data, d) for d in subs if os.path.isdir(os.path.join(data, d))]
+    return dirs
+
+
+def find_desktop_files(max_depth: int = 4) -> List[str]:
+    """Procura plan-usage-history.json dentro das pastas do Claude Desktop (até max_depth níveis)."""
+    found: List[str] = []
+    skip = {"cache", "code cache", "gpucache", "dawncache", "crashpad", "logs", "blob_storage",
+            "indexeddb", "service worker", "session storage", "vm_bundles", "claude-code"}
+    for base in desktop_data_dirs():
+        base_depth = base.rstrip("\\/").count(os.sep)
+        for dirpath, dirs, files in os.walk(base):
+            if dirpath.count(os.sep) - base_depth >= max_depth:
+                dirs[:] = []
+            dirs[:] = [d for d in dirs if d.lower() not in skip]
+            if DESKTOP_FILE_NAME in files:
+                found.append(os.path.join(dirpath, DESKTOP_FILE_NAME))
+    return found
+
+
+def desktop_usage_candidates() -> List[str]:
+    """Todos os lugares onde o Claude Desktop pode gravar o histórico.
+
+    No Windows há dois tipos de instalação:
+      * instalador normal  -> %APPDATA%\\Claude\\
+      * Microsoft Store (MSIX) -> o Windows redireciona o AppData do app para
+        %LOCALAPPDATA%\\Packages\\Claude_<id>\\LocalCache\\Roaming\\Claude\\
+    """
+    out = [os.path.join(user_data_root(), "Claude", DESKTOP_FILE_NAME)]
+    if sys.platform.startswith("win"):
+        local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
+        pkgs = os.path.join(local, "Packages")
+        try:
+            names = sorted(n for n in os.listdir(pkgs) if n.lower().startswith("claude_"))
+        except OSError:
+            names = []
+        for n in names:
+            out.append(os.path.join(pkgs, n, "LocalCache", "Roaming", "Claude", DESKTOP_FILE_NAME))
+        data = os.path.join(local, "Claude-Data")
+        try:
+            subs = sorted(os.listdir(data))
+        except OSError:
+            subs = []
+        out += [os.path.join(data, d, DESKTOP_FILE_NAME) for d in subs]
+    return out
+
+
 def desktop_usage_file(override: Optional[str] = None) -> str:
-    """Arquivo que o Claude Desktop grava com o histórico de uso do plano."""
+    """Arquivo que o Claude Desktop grava com o histórico de uso do plano.
+
+    Com vários candidatos existentes, usa o modificado mais recentemente.
+    Se nenhum existir, devolve o primeiro (para a mensagem de erro).
+    """
     if override:
         return os.path.expandvars(os.path.expanduser(override))
-    return os.path.join(user_data_root(), "Claude", "plan-usage-history.json")
+    found = []
+    for c in dict.fromkeys(desktop_usage_candidates() + find_desktop_files()):
+        try:
+            found.append((os.path.getmtime(c), c))
+        except OSError:
+            pass
+    if found:
+        return max(found)[1]
+    return desktop_usage_candidates()[0]
 
 
 def claude_code_roots(overrides: Optional[List[str]] = None) -> List[str]:

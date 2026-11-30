@@ -34,7 +34,8 @@ def to_dict(s: Snapshot) -> Dict:
 
     return {
         "generated_at": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
-        "plan": {"ok": p.ok, "error": p.error, "file": p.path, "org": p.org,
+        "plan": {"ok": p.ok, "error": p.error, "source": p.source, "api_error": p.api_error,
+                 "products": {x.label: x.percent for x in p.products}, "file": p.path, "org": p.org,
                  "age_seconds": p.age_seconds(int(now * 1000)), "stale": p.is_stale(int(now * 1000)),
                  "five_hour": gauge(p.five_hour) if p.ok else None,
                  "weekly": gauge(p.weekly) if p.ok else None},
@@ -58,7 +59,10 @@ def to_text(s: Snapshot) -> str:
     out.append(f" TokenController  -  {datetime.fromtimestamp(now):%d/%m/%Y %H:%M}")
     out.append("=" * 60)
 
-    out.append("\n[ Limites do plano - via Claude Desktop ]")
+    out.append("\n[ Limites do plano - " + ("servidor da Anthropic, exato ]" if p.source == "servidor"
+                                            else "arquivo do Claude Desktop, estimado ]"))
+    if p.api_error:
+        out.append(f"  ⚠ servidor: {p.api_error}")
     if not p.ok:
         out.append(f"  {p.error}")
     else:

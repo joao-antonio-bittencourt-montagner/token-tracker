@@ -1,12 +1,3 @@
-"""Ponto de entrada.
-
-    python -m tokencontroller            -> abre o painel (padrão)
-    python -m tokencontroller report     -> imprime um relatório no terminal
-    python -m tokencontroller report --json
-    python -m tokencontroller report --watch 30   -> atualiza a cada 30 s
-    python -m tokencontroller config     -> mostra onde fica o config.json
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -27,6 +18,7 @@ def main(argv=None) -> int:
     rp.add_argument("--watch", type=int, metavar="SEG", help="repete a cada SEG segundos")
     sub.add_parser("config", help="mostra o caminho do config.json (e cria se não existir)")
     sub.add_parser("gui", help="abre o painel (padrão)")
+    sub.add_parser("diagnostico", help="mostra onde o programa procurou os arquivos e o que achou")
     args = ap.parse_args(argv)
 
     if args.cmd == "config":
@@ -35,6 +27,9 @@ def main(argv=None) -> int:
             cfg.save()
         print(Config.path())
         return 0
+
+    if args.cmd == "diagnostico":
+        return _diagnostico()
 
     if args.cmd == "report":
         from .report import dumps_json, to_text
@@ -52,6 +47,12 @@ def main(argv=None) -> int:
             time.sleep(max(5, args.watch))
 
     try:
+        from .qtgui.app import run          # interface nova (PySide6)
+        return run()
+    except ImportError as exc:
+        print(f"PySide6 não disponível ({exc}); usando a interface simples em tkinter.\n"
+              "Para a interface nova rode instalar_dependencias.bat", file=sys.stderr)
+    try:
         from .gui.app import run
     except ImportError as exc:  # Python sem tkinter
         print(f"Não foi possível abrir a interface ({exc}).\n"
@@ -59,6 +60,52 @@ def main(argv=None) -> int:
               "ou use:  python -m tokencontroller report", file=sys.stderr)
         return 1
     return run()
+
+
+def _diagnostico() -> int:
+    from .paths import (claude_code_roots, desktop_data_dirs, desktop_usage_candidates,
+                        desktop_usage_file, find_desktop_files)
+
+    cfg = Config.load()
+    print(f"TokenController {__version__} · Python {sys.version.split()[0]} · {sys.executable}")
+    print(f"config: {Config.path()}\n")
+    if "\\WindowsApps\\" in sys.executable:
+        print("ATENÇÃO: este é o Python da Microsoft Store. Ele roda isolado e não enxerga a pasta\n"
+              "%APPDATA%\\Claude do Claude Desktop. Instale o Python do python.org e recrie o atalho.\n")
+    print("Pastas do Claude Desktop:")
+    for d in desktop_data_dirs():
+        print(f"  [{'existe' if os.path.isdir(d) else 'não existe'}] {d}")
+        if os.path.isdir(d):
+            try:
+                print("        conteúdo:", ", ".join(sorted(os.listdir(d))[:40]))
+            except OSError as exc:
+                print("        sem permissão para listar:", exc)
+    print("\nCaminhos esperados do histórico:")
+    for c in desktop_usage_candidates():
+        print(f"  [{'OK' if os.path.isfile(c) else '--'}] {c}")
+    extra = find_desktop_files()
+    print("\nEncontrados na busca:", *(extra or ["(nenhum)"]), sep="\n  ")
+    print("\nArquivo que será usado:", desktop_usage_file(cfg.desktop_file))
+    roots = claude_code_roots(cfg.claude_code_dirs)
+    print("\nClaude Code:", ", ".join(roots) or "(não encontrado)")
+
+    from .api_usage import ApiUsageClient, DEFAULT_UA, read_token
+
+    print(f"\nServidor (fonte configurada: {cfg.data_source}):")
+    tok, exp, err = read_token(roots)
+    if tok is None:
+        print("  ", err)
+    else:
+        import time as _t
+        left = (exp / 1000 - _t.time()) / 60 if exp else None
+        print(f"   login do Claude Code encontrado (token termina em ...{tok[-4:]}"
+              + (f", vence em {left:.0f} min)" if left is not None else ")"))
+        r = ApiUsageClient(user_agent=cfg.api_user_agent or DEFAULT_UA).fetch(roots)
+        if r.ok:
+            print(f"   OK: sessão {r.five_pct:.0f}% · semana {r.week_pct:.0f}%")
+        else:
+            print("   ERRO:", r.error)
+    return 0
 
 
 if __name__ == "__main__":

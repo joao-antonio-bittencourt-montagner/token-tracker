@@ -34,6 +34,9 @@ class SettingsDialog:
         self.v_dirs = tk.StringVar(value="; ".join(cfg.claude_code_dirs))
         self.v_days = tk.StringVar(value=str(cfg.retention_days))
         self.v_org = tk.StringVar(value=cfg.org)
+        fontes = {"auto": "Servidor (exato), com reserva local", "api": "Só servidor", "local": "Só local (Claude Desktop)"}
+        self._fontes = fontes
+        self.v_source = tk.StringVar(value=fontes.get(cfg.data_source, fontes["auto"]))
 
         r = 0
 
@@ -48,6 +51,9 @@ class SettingsDialog:
             e.grid(row=r, column=1, sticky="w", pady=3)
             return e
 
+        label("Fonte dos limites do plano")
+        ttk.Combobox(win, textvariable=self.v_source, values=list(self._fontes.values()), state="readonly",
+                     width=34).grid(row=r, column=1, sticky="w"); r += 1
         label("Atualizar a cada (segundos)"); entry(self.v_refresh); r += 1
         label("Aviso a partir de (%)"); entry(self.v_warn); r += 1
         label("Crítico a partir de (%)"); entry(self.v_crit); r += 1
@@ -132,6 +138,7 @@ class SettingsDialog:
                 claude_code_dirs=[p.strip() for p in self.v_dirs.get().split(";") if p.strip()],
                 retention_days=int(float(self.v_days.get())),
                 org=self.v_org.get().strip(),
+                data_source=next((k for k, v in self._fontes.items() if v == self.v_source.get()), "auto"),
             )
         except ValueError:
             messagebox.showerror("TokenController", "Algum número está inválido.", parent=self.win)

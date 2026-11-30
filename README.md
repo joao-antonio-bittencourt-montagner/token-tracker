@@ -21,27 +21,30 @@ e **quantos tokens o Claude Code está gastando**. Código aberto (MIT), sem dep
 
 ## Por que confiar
 
-- **Nenhuma chamada de rede.** O programa não faz login, não pede token, não lê cookies,
-  não fala com nenhum servidor. Procure por `urllib`, `http`, `socket` ou `requests` no código: não há.
-- **Nenhuma dependência.** Só a biblioteca padrão do Python (tkinter para a janela).
-- **Somente leitura.** Ele só lê arquivos que o próprio Claude já grava na sua máquina.
-  A única coisa que ele escreve é o próprio `config.json`.
+- **Uma única conexão de rede, só para a Anthropic.** No modo servidor (padrão) o programa consulta
+  `https://api.anthropic.com/api/oauth/usage` a cada ~2 min. Nada vai para mais ninguém.
+  Todo o código de rede está em `tokencontroller/api_usage.py`.
+- **Não pede login nem senha.** Usa o login que o **Claude Code** já tem na sua máquina
+  (`~/.claude/.credentials.json`). O token é só lido: nunca é copiado, salvo, exibido ou renovado
+  pelo programa. Quando vence, basta abrir o Claude Code, que ele mesmo renova.
+- **User-Agent honesto** (`TokenController/...`): o programa não finge ser o Claude Code.
+- **Nenhuma dependência.** Só a biblioteca padrão do Python.
 - **Não lê o conteúdo das conversas.** Dos logs do Claude Code ele extrai apenas horário,
-  modelo, projeto e os contadores de tokens (`tokencontroller/code_logs.py`, função `parse_line`).
+  modelo, projeto e contadores de tokens (`code_logs.py`, função `parse_line`).
+- Quer zero rede? Em ⚙ escolha **"Só local"** (ou `"data_source": "local"` no config.json).
 
-> Diferença para o ClaudeUsageMonitor: o modo "login claude.ai" daquele app usa o `client_id`
-> do Claude Code e imita o User-Agent dele para chamar um endpoint não documentado. Aqui isso
-> foi deixado de fora de propósito.
+> O endpoint de uso **não é documentado** pela Anthropic. Se ele mudar ou bloquear a consulta,
+> o painel avisa (⚠ no rodapé; passe o mouse para ver o motivo) e volta para o modo local.
+> Se o bloqueio for por causa do User-Agent, dá para mudar em `"api_user_agent"` no config.json -
+> a decisão fica com você.
 
 ## De onde vêm os números
 
-| O quê | Arquivo | Quem grava | Observações |
-|---|---|---|---|
-| % da sessão (5h) e % semanal | `%APPDATA%\Claude\plan-usage-history.json` (Windows) · `~/Library/Application Support/Claude/…` (macOS) | Claude Desktop | Só é atualizado com o Desktop **aberto**. O horário de reset é **estimado** (≈) pelo histórico. |
-| Tokens reais por resposta | `~/.claude/projects/**/*.jsonl` (ou `CLAUDE_CONFIG_DIR`) | Claude Code | Cobre só o Claude Code **desta máquina**. Chats no claude.ai não têm log local. |
-
-Os percentuais do plano são a medida oficial do limite. Os tokens do Claude Code servem para
-entender **o que** está consumindo (modelo, projeto, dia).
+| O quê | Fonte | Precisão |
+|---|---|---|
+| % da sessão (5h) e % semanal, horário de reset, uso por produto | servidor da Anthropic (modo servidor) | **exato**, igual a Configurações > Uso |
+| o mesmo, como reserva | `plan-usage-history.json` do Claude Desktop (`%APPDATA%\Claude\` ou, na versão da Store, `%LOCALAPPDATA%\Claude-Data\claude_<id>\`) | estimado (≈), só atualiza quando o Desktop grava |
+| Tokens reais por resposta | `~/.claude/projects/**/*.jsonl` do Claude Code | exato, mas só o Claude Code **desta máquina** |
 
 ## Rodar
 
@@ -53,10 +56,16 @@ python main.py report          # relatório no terminal
 python main.py report --json   # mesmo relatório em JSON
 python main.py report --watch 30
 python main.py config          # mostra onde fica o config.json
+python main.py diagnostico     # onde procurou cada coisa + testa o servidor (ou diagnostico.bat)
 ```
 
-No Windows, dê **duplo clique em `TokenController.pyw`** para abrir sem janela de console,
-e rode `iniciar_com_windows.bat` uma vez se quiser que ele abra junto com o PC.
+No Windows:
+- rode **`criar_atalho.bat`** uma vez: cria o atalho **TokenController** (com ícone próprio) na
+  área de trabalho e no menu Iniciar (dá para fixar na barra de tarefas pelo menu Iniciar);
+- rode `iniciar_com_windows.bat` se quiser que ele abra junto com o PC;
+- ou dê duplo clique em `TokenController.pyw` (abre sem janela de console).
+
+O ícone fica em `assets/icone.ico` e é gerado por `tools/gerar_icone.py` (só esse script usa Pillow).
 
 ### Usando o painel
 

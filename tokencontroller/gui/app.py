@@ -1,10 +1,3 @@
-"""Painel compacto, sempre no topo, arrastável.
-
-Arquitetura simples:
-  * uma thread de trabalho lê os arquivos (UsageService.snapshot) e põe o resultado numa fila;
-  * a thread do Tk verifica a fila com `after` e redesenha. O Tk nunca é tocado fora da thread dele.
-"""
-
 from __future__ import annotations
 
 import queue
@@ -69,6 +62,7 @@ class App:
         self.root = tk.Tk()
         self.root.title("TokenController")
         self.root.configure(bg=theme.ACCENT)
+        self._set_icon(self.root)
         self.root.overrideredirect(True)
         self._apply_window_prefs()
         self.alerts = AlertManager(self.root)
@@ -103,6 +97,11 @@ class App:
         self.status = tk.Label(body, text="lendo...", bg=theme.BG, fg=theme.MUTED,
                                font=theme.FONT_SMALL, anchor="w")
         self.status.pack(fill="x", pady=(2, 0))
+        self._status_tip = ""
+        self.status.bind("<Enter>", lambda _e: self._status_tip and self.status.config(
+            text=self._status_tip[:80], fg=theme.WARN), add="+")
+        self.status.bind("<Leave>", lambda _e: (self.status.config(fg=theme.MUTED), self._render(alerts=False)),
+                         add="+")
 
         self.root.minsize(270, 10)
         self._bind_drag(body)
@@ -113,6 +112,25 @@ class App:
         self.root.after(1000, self._tick)
 
     # ------------------------------------------------------------------ janela
+    @staticmethod
+    def _set_icon(win: tk.Misc) -> None:
+        """Usa assets/icone.ico (Windows) ou icone.png (outros) se existirem. Falha em silêncio."""
+        import os
+
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets")
+        try:
+            ico = os.path.join(base, "icone.ico")
+            if os.name == "nt" and os.path.exists(ico):
+                win.iconbitmap(default=ico)       # vale para todas as janelas do app
+                return
+            png = os.path.join(base, "icone.png")
+            if os.path.exists(png):
+                img = tk.PhotoImage(file=png)
+                win.iconphoto(True, img)
+                win._tc_icon = img                # evita o coletor de lixo apagar a imagem
+        except tk.TclError:
+            pass
+
     def _apply_window_prefs(self) -> None:
         self.root.attributes("-topmost", bool(self.cfg.always_on_top))
         try:
@@ -189,6 +207,7 @@ class App:
 
     def refresh(self) -> None:
         self.status.config(text="atualizando...")
+        self.svc.force_refresh()
         self._refresh_now.set()
 
     def _poll(self) -> None:
@@ -236,11 +255,20 @@ class App:
                 if key == "sd" and g.pace is not None:
                     marker = g.value - g.pace
                     sub += f" · ritmo {fmt.signed_pct(g.pace)}"
+                stale_local = p.source == "local" and p.is_stale(now_ms)
+                if stale_local:
+                    color = theme.MUTED              # dado velho: não finge ser o valor atual
+                    sub = f"valor de {fmt.when(p.updated_at)} · " + sub
                 row.set(g.value, color, sub, marker)
                 if alerts:
                     self.alerts.check(key, label, g.value, cfg.warn_percent, cfg.crit_percent, cfg.alerts)
-            stale = " · Desktop parado?" if p.is_stale(int(now * 1000)) else ""
-            plan_age = f"plano {fmt.age(p.age_seconds(now_ms))}{stale}"
+            if p.source == "servidor":
+                plan_age = f"servidor {fmt.age(p.age_seconds(now_ms))}"
+            else:
+                stale = " · Desktop parado?" if p.is_stale(now_ms) else ""
+                plan_age = f"local (estimado) {fmt.age(p.age_seconds(now_ms))}{stale}"
+            if p.api_error:
+                plan_age += " · ⚠ servidor"
         else:
             self.g5.set(None, theme.MUTED, p.error[:60] + ("…" if len(p.error) > 60 else ""))
             self.gw.set(None, theme.MUTED, "")
@@ -256,6 +284,7 @@ class App:
         else:
             self.code_line.config(text="Claude Code: não encontrado nesta máquina")
         self.status.config(text=f"{plan_age} · lido {fmt.age(now - s.taken_at)}")
+        self._status_tip = p.api_error
 
     # ------------------------------------------------------------------ janelas
     def open_details(self) -> None:

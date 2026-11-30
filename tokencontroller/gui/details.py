@@ -222,7 +222,7 @@ class DetailsWindow:
             self.plan_info.config(text=p.error)
             self.chart.set([], now - span, now, self.app.cfg.warn_percent, self.app.cfg.crit_percent)
             return
-        hist = self.app.svc.plan_reader.history(p.org, int((now - span) * 1000))
+        hist = self.app.svc.history(int((now - span) * 1000))
         fh = [(x.t / 1000, x.fh) for x in hist]
         sd = [(x.t / 1000, x.sd) for x in hist]
         now_ms = int(now * 1000)
@@ -236,7 +236,14 @@ class DetailsWindow:
         if p.weekly.pace is not None:
             lines.append(f"Ritmo semanal: {fmt.signed_pct(p.weekly.pace)} em relação a um consumo uniforme "
                          f"({'gastando rápido' if p.weekly.pace > 0 else 'com folga'})")
-        if len(p.orgs) > 1:
+        lines.insert(0, "Fonte: " + ("servidor da Anthropic (exato)" if p.source == "servidor"
+                                     else "arquivo do Claude Desktop (estimado)")
+                     + (f"   ⚠ {p.api_error}" if p.api_error else ""))
+        for name, pct, reset in p.extra_rows:
+            lines.append(f"{name}: {pct:.0f}%" + (f" · reseta {fmt.when(reset)}" if reset else ""))
+        if p.products:
+            lines.append("Semana por produto: " + " · ".join(f"{x.label} {x.percent:.0f}%" for x in p.products))
+        if len(p.orgs) > 1 and p.source == "local":
             lines.append(f"Organização: {p.org}  (há {len(p.orgs)} - escolha nas configurações)")
         self.plan_info.config(text="\n".join(lines))
         self.chart.set([("Sessão 5h", theme.SERIES_5H, fh), ("Semanal", theme.SERIES_WEEK, sd)],
@@ -271,8 +278,9 @@ class DetailsWindow:
         s = self.snapshot
         p, c = s.plan, s.code
         self.about.config(text=(
-            "Tudo é lido localmente, somente leitura. Nada é enviado para lugar nenhum.\n\n"
-            f"1) Limites do plano (5h e semanal)\n   Arquivo: {p.path}\n"
+            "Arquivos são só lidos. A única conexão de rede é a consulta ao servidor da Anthropic "
+            "(modo servidor), usando o login que o Claude Code já tem nesta máquina.\n\n"
+            f"1) Limites do plano (5h e semanal) - fonte atual: {p.source}\n   Origem: {p.path}\n"
             f"   Amostras: {p.samples} · última {fmt.age(p.age_seconds())}\n"
             "   Quem grava: o Claude Desktop, enquanto está aberto. O horário de reset é ESTIMADO "
             "(≈) a partir do histórico. São os percentuais que o próprio Claude mostra em "

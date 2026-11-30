@@ -8,3 +8,4 @@ venv/
 *.iml
 dist/
 build/
+.preview_wheels/

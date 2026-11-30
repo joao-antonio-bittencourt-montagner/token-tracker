@@ -22,12 +22,17 @@ class Config:
     alerts: bool = True                  # mostrar aviso ao cruzar os limites acima
     opacity: float = 0.95                # transparência do painel (0.3 a 1.0)
     always_on_top: bool = True
+    compact: bool = False                # painel no modo compacto
+    scale: float = 1.0                   # tamanho do painel (arraste as bordas ou Ctrl+roda do mouse)
     x: Optional[int] = None              # posição salva do painel
     y: Optional[int] = None
     desktop_file: str = ""               # caminho alternativo do plan-usage-history.json
     claude_code_dirs: List[str] = field(default_factory=list)  # pastas extras do Claude Code
     retention_days: int = 31             # quantos dias de logs do Claude Code manter em memória
     org: str = ""                        # organização (se você tiver mais de uma conta no Desktop)
+    data_source: str = "auto"            # auto = servidor (exato) com reserva local | api | local
+    api_interval_seconds: int = 120      # consulta ao servidor no máximo a cada N s (mín. 60)
+    api_user_agent: str = ""             # vazio = "TokenController/..." (honesto)
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -60,13 +65,17 @@ class Config:
         try:
             self.refresh_seconds = max(10, int(self.refresh_seconds))
             self.opacity = min(1.0, max(0.3, float(self.opacity)))
+            self.scale = min(2.0, max(0.75, float(self.scale)))
             self.warn_percent = float(self.warn_percent)
             self.crit_percent = max(self.warn_percent, float(self.crit_percent))
             self.retention_days = max(1, int(self.retention_days))
+            self.api_interval_seconds = max(60, int(self.api_interval_seconds))
         except (TypeError, ValueError):
             d = Config()
-            self.refresh_seconds, self.opacity = d.refresh_seconds, d.opacity
+            self.refresh_seconds, self.opacity, self.scale = d.refresh_seconds, d.opacity, d.scale
             self.warn_percent, self.crit_percent = d.warn_percent, d.crit_percent
             self.retention_days = d.retention_days
+        if self.data_source not in ("auto", "api", "local"):
+            self.data_source = "auto"
         if not isinstance(self.claude_code_dirs, list):
             self.claude_code_dirs = []

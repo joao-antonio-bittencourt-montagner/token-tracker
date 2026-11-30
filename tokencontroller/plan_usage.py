@@ -71,6 +71,10 @@ class PlanStatus:
     samples: int = 0
     five_hour: Gauge = field(default_factory=Gauge)
     weekly: Gauge = field(default_factory=Gauge)
+    source: str = "local"               # "servidor" (exato) | "local" (arquivo do Desktop)
+    api_error: str = ""                 # problema na consulta ao servidor (se houver)
+    products: list = field(default_factory=list)     # uso da semana por produto (servidor)
+    extra_rows: list = field(default_factory=list)   # outros limites (rótulo, %, reset_ms)
 
     def age_seconds(self, now_ms: Optional[int] = None) -> Optional[float]:
         if self.updated_at is None:
@@ -99,9 +103,15 @@ class PlanUsageReader:
         try:
             st = os.stat(self.path)
         except OSError:
+            import sys
+
             self._samples, self._orgs, self._stamp = [], [], None
-            self._error = ("Arquivo do Claude Desktop não encontrado. Abra o Claude Desktop "
-                           "(Windows/macOS) e use-o por alguns minutos.")
+            if "\\WindowsApps\\" in sys.executable:
+                self._error = ("Você está usando o Python da Microsoft Store, que não enxerga a pasta "
+                               "do Claude Desktop. Instale o Python do python.org e recrie o atalho.")
+                return
+            self._error = ("Arquivo do Claude Desktop não encontrado. Deixe o Claude Desktop aberto "
+                           "por alguns minutos (ou aponte o arquivo em Configurações).")
             return
         stamp = (st.st_mtime, st.st_size)
         if stamp == self._stamp:
