@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QF
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QSlider, QSpinBox, QVBoxLayout)
 
 from ...core.config import Config
-from ...core.paths import launcher_path
+from ...core.paths import launch_command
 from . import theme as T
 
 SOURCES = [("auto", "Servidor (exato), com reserva local"), ("api", "Só servidor"),
@@ -142,13 +142,7 @@ _RUN_NAME = "TokenController"
 
 
 def _autostart_command() -> str:
-    import sys
-
-    exe = sys.executable
-    if exe.lower().endswith("python.exe"):
-        w = exe[:-10] + "pythonw.exe"
-        exe = w if os.path.exists(w) else exe
-    return f'"{exe}" "{launcher_path()}"'
+    return launch_command()
 
 
 def _autostart_enabled() -> bool:

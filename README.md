@@ -39,7 +39,19 @@ Novidades de cada versão em <a href="CHANGELOG.md">CHANGELOG.md</a>.</sub>
 | o mesmo, como reserva | `plan-usage-history.json` do Claude Desktop (`%APPDATA%\Claude\` ou, na versão da Store, `%LOCALAPPDATA%\Claude-Data\claude_<id>\`) | estimado (≈), só atualiza quando o Desktop grava |
 | Tokens reais por resposta | `~/.claude/projects/**/*.jsonl` do Claude Code | exato, mas só o Claude Code **desta máquina** |
 
-## Rodar
+## Instalar (Windows, sem Python)
+
+1. Baixe o `TokenController.exe` na página de **Releases** do repositório.
+2. Coloque numa pasta sua (ex.: `C:\Programas\TokenController\`) e dê duplo clique.
+3. Na primeira vez o Windows pode mostrar **"O Windows protegeu o computador"**: o executável não é
+   assinado digitalmente (assinatura custa caro para projeto pessoal). Clique em **Mais informações →
+   Executar assim mesmo**. Se preferir, gere o seu a partir do código (abaixo).
+4. Para abrir junto com o Windows: ⚙ → **Abrir junto com o Windows**.
+
+Para gerar o `.exe` a partir do código: `scripts\gerar_exe.bat` (cria um ambiente isolado em `.venv\`
+e grava `dist\TokenController.exe`; a receita está em `TokenController.spec`).
+
+## Rodar a partir do código
 
 Requisito: **Python 3.9+** do [python.org](https://www.python.org/downloads/) (já vem com tkinter).
 Dependências (PySide6) estão no `pyproject.toml`: rode `scripts\instalar_dependencias.bat`
@@ -103,8 +115,9 @@ Testes: `python -m unittest discover -s tests -v` (ou botão direito na pasta `t
 ```
 TokenController/
 ├── pyproject.toml          nome, versão, dependências e comandos (equivale ao package.json)
+├── TokenController.spec    receita do PyInstaller para gerar o .exe
 ├── TokenController.pyw     clique duplo abre o painel
-├── scripts/                .bat/.ps1 do Windows (atalho, iniciar com Windows, dependências, diagnóstico)
+├── scripts/                .bat/.ps1 do Windows (gerar .exe, atalho, iniciar com Windows, dependências, diagnóstico)
 ├── tools/                  ferramentas de desenvolvimento (gerar_icone.py, gerar_prints.py)
 ├── docs/                   imagens do README
 ├── tests/                  testes (unittest)
@@ -134,7 +147,6 @@ Regra de dependência: `core` não importa nada do projeto → `sources` usa só
 
 ## Ideias para evoluir
 
-- Executável `.exe` (PyInstaller) para usar sem instalar Python.
 - Estimativa de custo em US$ por modelo (adicionar uma tabela de preços editável no `config.json`).
 - Exportar o histórico para CSV.
 

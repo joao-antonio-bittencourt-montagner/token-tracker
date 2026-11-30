@@ -17,9 +17,27 @@ def resource(name: str) -> str:
     return os.path.join(PACKAGE_DIR, "resources", name)
 
 
+def is_frozen() -> bool:
+    """True quando roda como executável gerado pelo PyInstaller (TokenController.exe)."""
+    return bool(getattr(sys, "frozen", False))
+
+
 def launcher_path() -> str:
-    """O TokenController.pyw da raiz (usado para iniciar com o Windows)."""
+    """O que abre o painel: o próprio .exe, ou o TokenController.pyw da raiz quando roda do código."""
+    if is_frozen():
+        return sys.executable
     return os.path.join(PROJECT_DIR, "TokenController.pyw")
+
+
+def launch_command() -> str:
+    """Linha de comando para abrir o painel (usada em "iniciar com o Windows")."""
+    if is_frozen():
+        return f'"{sys.executable}"'
+    exe = sys.executable
+    if exe.lower().endswith("python.exe"):          # pythonw: sem janela de console
+        w = exe[:-10] + "pythonw.exe"
+        exe = w if os.path.exists(w) else exe
+    return f'"{exe}" "{launcher_path()}"'
 
 
 def user_data_root() -> str:

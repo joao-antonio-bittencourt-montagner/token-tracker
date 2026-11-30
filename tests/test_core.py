@@ -195,6 +195,23 @@ class ForecastTests(unittest.TestCase):
         self.assertIsNone(g.eta_in_ms(0))
 
 
+class LaunchCommandTests(unittest.TestCase):
+    def test_from_source_uses_pyw(self):
+        from tokencontroller.core.paths import launch_command
+
+        self.assertTrue(launch_command().endswith('TokenController.pyw"'))
+
+    def test_frozen_exe_runs_itself(self):
+        from unittest import mock
+
+        from tokencontroller.core import paths
+
+        with mock.patch.object(sys, "frozen", True, create=True), \
+                mock.patch.object(sys, "executable", r"C:\Programas\TokenController.exe"):
+            self.assertTrue(paths.is_frozen())
+            self.assertEqual(paths.launch_command(), r'"C:\Programas\TokenController.exe"')
+
+
 class MiscTests(unittest.TestCase):
     def test_fmt(self):
         self.assertEqual(fmt.tokens(950), "950")

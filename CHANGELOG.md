@@ -14,6 +14,8 @@
 - O histórico não grava mais a mesma leitura duas vezes.
 
 **Novidades**
+- `TokenController.exe`: um arquivo só, roda sem instalar Python (gerado por `scripts\gerar_exe.bat`).
+  "Iniciar com o Windows" aponta para o próprio `.exe`.
 - Log em arquivo: `%APPDATA%\TokenController\tokencontroller.log` (bandeja → Abrir log). Registra
   erros, falhas do servidor e cópias substituídas; nunca o token nem suas mensagens.
 - Projeto reorganizado em pacotes (`core`, `sources`, `ui`), com `pyproject.toml`.

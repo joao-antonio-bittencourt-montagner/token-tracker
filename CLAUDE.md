@@ -30,6 +30,9 @@ Windows 11 é o alvo. Dados específicos da máquina do autor ficam em `CLAUDE.l
 - `tokencontroller/resources/` - ícones. `scripts/` - .bat/.ps1 do Windows. `tools/` - ferramentas de dev.
 - `cli.py`: `python -m tokencontroller` (painel), `report [--json] [--watch N]`, `config`, `diagnostico`.
   `TokenController.pyw` chama `cli.gui_main()`. Dependências e comandos no `pyproject.toml` (não há requirements.txt).
+- `.exe`: `scripts\gerar_exe.bat` (venv em `.venv\`, receita `TokenController.spec`: onefile, sem console,
+  sem tkinter, sem UPX) -> `dist\TokenController.exe` (~40 MB). Rodando como exe, `core.paths.is_frozen()` é True
+  e `launch_command()` devolve o próprio exe (autostart). Onefile = 2 processos (lançador + programa), normal.
 - Nova versão: subir `tokencontroller/__init__.py` (`__version__`, o User-Agent usa ele), escrever no
   `CHANGELOG.md` e, se a interface mudou, `python tools/gerar_prints.py` (refaz `docs/*.png` com dados de demo).
 - Testes: `python -m unittest discover -s tests -v` (26 testes; `test_api.py` usa servidor HTTP falso local).
