@@ -1,4 +1,4 @@
-"""Gera assets/icone.ico (e um .png de prévia).
+"""Gera tokencontroller/resources/icone.ico (e um .png de prévia).
 
 Só é necessário para REGERAR o ícone; o programa em si não usa Pillow.
     pip install pillow
@@ -36,7 +36,7 @@ def desenhar() -> Image.Image:
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = os.path.join(here, "assets")
+    out = os.path.join(here, "tokencontroller", "resources")
     os.makedirs(out, exist_ok=True)
     img = desenhar()
     img.resize((256, 256), Image.LANCZOS).save(os.path.join(out, "icone.png"))

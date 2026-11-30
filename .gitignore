@@ -1,11 +1,13 @@
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 venv/
-.idea/workspace.xml
-.idea/tasks.xml
-.idea/shelf/
+
+# IDE (configurações pessoais; as de execução compartilhadas ficam em .run/)
+.idea/
 *.iml
+
 dist/
 build/
 .preview_wheels/

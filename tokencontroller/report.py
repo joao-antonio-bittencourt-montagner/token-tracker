@@ -7,13 +7,9 @@ import time
 from datetime import datetime
 from typing import Dict, List
 
-from . import fmt
+from .core import fmt
+from .core.timeutil import start_of_today
 from .service import Snapshot
-
-
-def _start_of_today(now: float) -> float:
-    d = datetime.fromtimestamp(now)
-    return d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
 
 
 def to_dict(s: Snapshot) -> Dict:
@@ -42,7 +38,7 @@ def to_dict(s: Snapshot) -> Dict:
         "claude_code": {
             "roots": c.roots, "files": c.files, "error": c.error,
             "last_5h": tot(c.totals(now - 5 * 3600)),
-            "today": tot(c.totals(_start_of_today(now))),
+            "today": tot(c.totals(start_of_today(now))),
             "last_7d": tot(c.totals(now - 7 * 86400)),
             "by_model_7d": {m: tot(t) for m, t in c.by_model(now - 7 * 86400)},
             "by_project_7d": {m: tot(t) for m, t in c.by_project(now - 7 * 86400)},
@@ -84,7 +80,7 @@ def to_text(s: Snapshot) -> str:
     if c.error and not c.entries:
         out.append(f"  {c.error}")
     else:
-        for label, since in (("Últimas 5h", now - 5 * 3600), ("Hoje      ", _start_of_today(now)),
+        for label, since in (("Últimas 5h", now - 5 * 3600), ("Hoje      ", start_of_today(now)),
                              ("Últimos 7d", now - 7 * 86400)):
             t = c.totals(since)
             out.append(f"  {label}: {fmt.tokens(t.total):>10} total | entrada {fmt.tokens(t.input)}"

@@ -6,7 +6,20 @@ import os
 import sys
 from typing import List, Optional
 
-from . import APP_NAME
+from .. import APP_NAME
+
+PACKAGE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # .../tokencontroller
+PROJECT_DIR = os.path.dirname(PACKAGE_DIR)                                   # raiz do projeto
+
+
+def resource(name: str) -> str:
+    """Caminho de um arquivo em tokencontroller/resources (ícones etc.)."""
+    return os.path.join(PACKAGE_DIR, "resources", name)
+
+
+def launcher_path() -> str:
+    """O TokenController.pyw da raiz (usado para iniciar com o Windows)."""
+    return os.path.join(PROJECT_DIR, "TokenController.pyw")
 
 
 def user_data_root() -> str:

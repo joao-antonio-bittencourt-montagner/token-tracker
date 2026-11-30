@@ -9,7 +9,7 @@ import tkinter as tk
 from dataclasses import replace
 from tkinter import filedialog, messagebox, ttk
 
-from ..config import Config
+from ...core.config import Config
 from . import theme
 
 

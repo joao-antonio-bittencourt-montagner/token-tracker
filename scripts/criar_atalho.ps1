@@ -15,7 +15,7 @@ foreach ($l in $locais) {
 }
 $raiz = Split-Path -Parent $PSScriptRoot
 $pyw  = Join-Path $raiz "TokenController.pyw"
-$ico  = Join-Path $raiz "assets\icone.ico"
+$ico  = Join-Path $raiz "tokencontroller\resources\icone.ico"
 
 # Prefere o Python do python.org. O da Microsoft Store (pasta WindowsApps) roda isolado e
 # NAO enxerga a pasta %APPDATA%\Claude, onde o Claude Desktop grava o historico de uso.

@@ -8,9 +8,9 @@ from datetime import datetime
 from tkinter import ttk
 from typing import List, Optional, Tuple
 
-from .. import fmt
-from ..report import _start_of_today
-from ..service import Snapshot
+from ...core import fmt
+from ...core.timeutil import start_of_today
+from ...service import Snapshot
 from . import theme
 
 RANGES = [("6 h", 6 * 3600), ("24 h", 86400), ("7 dias", 7 * 86400), ("30 dias", 30 * 86400)]
@@ -259,7 +259,7 @@ class DetailsWindow:
             self.code_info.config(text=c.error)
         else:
             parts = []
-            for label, since in (("Últimas 5h", now - 5 * 3600), ("Hoje", _start_of_today(now)),
+            for label, since in (("Últimas 5h", now - 5 * 3600), ("Hoje", start_of_today(now)),
                                  ("7 dias", now - 7 * 86400), ("30 dias", now - 30 * 86400)):
                 t = c.totals(since)
                 parts.append(f"{label}: {fmt.tokens(t.total)} (saída {fmt.tokens(t.output)}, {t.messages} resp.)")

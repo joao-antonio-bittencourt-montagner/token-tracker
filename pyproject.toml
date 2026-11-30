@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tokencontroller"
+dynamic = ["version"]
+description = "Monitor local do uso do plano do Claude (sessão de 5h e semana) e dos tokens do Claude Code."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = [
+    "PySide6-Essentials>=6.7",
+]
+
+[project.optional-dependencies]
+icone = ["Pillow"]          # só para tools/gerar_icone.py
+
+[project.scripts]
+tokencontroller = "tokencontroller.cli:main"
+
+[project.gui-scripts]
+tokencontroller-gui = "tokencontroller.cli:gui_main"
+
+[tool.setuptools.dynamic]
+version = { attr = "tokencontroller.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["tokencontroller*"]
+
+[tool.setuptools.package-data]
+tokencontroller = ["resources/*"]

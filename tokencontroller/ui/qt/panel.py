@@ -16,8 +16,9 @@ from PySide6.QtGui import QColor, QCursor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QLayout, QMenu,
                                QStackedWidget, QVBoxLayout, QWidget)
 
-from .. import fmt
-from ..service import Snapshot
+from ...core import fmt
+from ...core.timeutil import start_of_today
+from ...service import Snapshot
 from . import theme as T
 from .widgets import IconButton, RingGauge
 
@@ -412,7 +413,7 @@ class Panel(QWidget):
         self.warning.set_color(color)
         self.warning.setVisible(bool(msg))
 
-        today0 = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        today0 = start_of_today(now)
         if c.entries or not c.error:
             td = c.totals(today0)
             t5 = c.totals(now - 5 * 3600)

@@ -9,10 +9,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tokencontroller import fmt  # noqa: E402
-from tokencontroller.code_logs import CodeLogScanner, parse_line, short_model  # noqa: E402
-from tokencontroller.config import Config  # noqa: E402
-from tokencontroller.plan_usage import FIVE_HOURS_MS, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
+from tokencontroller.core import fmt  # noqa: E402
+from tokencontroller.sources.code_logs import CodeLogScanner, parse_line, short_model  # noqa: E402
+from tokencontroller.core.config import Config  # noqa: E402
+from tokencontroller.sources.desktop import FIVE_HOURS_MS, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
 
 MIN = 60_000
 

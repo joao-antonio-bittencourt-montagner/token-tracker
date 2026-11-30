@@ -11,9 +11,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QDialog, QFrame,
                                QHeaderView, QLabel, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from .. import fmt
-from ..report import _start_of_today
-from ..service import Snapshot
+from ...core import fmt
+from ...core.timeutil import start_of_today
+from ...service import Snapshot
 from . import theme as T
 from .widgets import BarChart, LineChart, ShareBar
 
@@ -283,7 +283,7 @@ class DetailsWindow(QDialog):
                 if g.pace is not None:
                     sub += f" · ritmo {fmt.signed_pct(g.pace)}"
             self.ov[key].set(f"{g.value:.0f}%", sub, col)
-        td, t7 = c.totals(_start_of_today(now)), c.totals(now - 7 * 86400)
+        td, t7 = c.totals(start_of_today(now)), c.totals(now - 7 * 86400)
         self.ov["code_today"].set(fmt.tokens(td.total), f"{td.messages} respostas · saída {fmt.tokens(td.output)}")
         self.ov["code_7d"].set(fmt.tokens(t7.total), f"{t7.messages} respostas · saída {fmt.tokens(t7.output)}")
 
@@ -324,7 +324,7 @@ class DetailsWindow(QDialog):
             return
         c = self.snapshot.code
         now = time.time()
-        for key, since in (("5h", now - 5 * 3600), ("today", _start_of_today(now)),
+        for key, since in (("5h", now - 5 * 3600), ("today", start_of_today(now)),
                            ("7d", now - 7 * 86400), ("30d", now - 30 * 86400)):
             t = c.totals(since)
             self.cs[key].set(fmt.tokens(t.total), f"saída {fmt.tokens(t.output)} · {t.messages} resp.")

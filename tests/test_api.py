@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tokencontroller.api_usage import ApiUsageClient, parse_usage, read_token  # noqa: E402
+from tokencontroller.sources.api import ApiUsageClient, parse_usage, read_token  # noqa: E402
 
 NEW_FORMAT = {
     "limits": [
@@ -161,7 +161,7 @@ class ApiTests(unittest.TestCase):
 
     def test_service_uses_server_and_writes_history(self):
         os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = self.root
-        from tokencontroller.config import Config
+        from tokencontroller.core.config import Config
         from tokencontroller.service import UsageService
 
         cfg = Config(claude_code_dirs=[self.root])
@@ -186,7 +186,7 @@ class ApiTests(unittest.TestCase):
 
     def test_service_local_mode_never_calls_server(self):
         os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = self.root
-        from tokencontroller.config import Config
+        from tokencontroller.core.config import Config
         from tokencontroller.service import UsageService
 
         svc = UsageService(Config(data_source="local", claude_code_dirs=[self.root]))

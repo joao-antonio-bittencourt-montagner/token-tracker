@@ -10,7 +10,8 @@ from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QPushButton, QSlider, QSpinBox, QVBoxLayout)
 
-from ..config import Config
+from ...core.config import Config
+from ...core.paths import launcher_path
 from . import theme as T
 
 SOURCES = [("auto", "Servidor (exato), com reserva local"), ("api", "Só servidor"),
@@ -147,8 +148,7 @@ def _autostart_command() -> str:
     if exe.lower().endswith("python.exe"):
         w = exe[:-10] + "pythonw.exe"
         exe = w if os.path.exists(w) else exe
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    return f'"{exe}" "{os.path.join(root, "TokenController.pyw")}"'
+    return f'"{exe}" "{launcher_path()}"'
 
 
 def _autostart_enabled() -> bool:

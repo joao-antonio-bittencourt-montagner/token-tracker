@@ -1,6 +1,6 @@
 # Clique duplo no Windows abre o painel sem janela de console (usa pythonw).
 import sys
 
-from tokencontroller.__main__ import main
+from tokencontroller.cli import gui_main
 
-sys.exit(main(["gui"]))
+sys.exit(gui_main())

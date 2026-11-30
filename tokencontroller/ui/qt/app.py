@@ -11,12 +11,11 @@ from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
-from ..config import Config
-from ..service import Snapshot, UsageService
+from ...core.config import Config
+from ...core.paths import resource
+from ...service import Snapshot, UsageService
 from . import theme as T
 from .panel import Panel
-
-ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets")
 
 
 class Bridge(QObject):
@@ -64,7 +63,7 @@ class QtApp:
         self.qapp.setQuitOnLastWindowClosed(False)
         self.qapp.setFont(T.font(10))       # fonte padrão via setFont (no QSS ela anularia os setFont() dos widgets)
         self.qapp.setStyleSheet(T.QSS)
-        icon_path = os.path.join(ASSETS, "icone.ico" if os.name == "nt" else "icone.png")
+        icon_path = resource("icone.ico" if os.name == "nt" else "icone.png")
         if os.path.exists(icon_path):
             self.qapp.setWindowIcon(QIcon(icon_path))
 

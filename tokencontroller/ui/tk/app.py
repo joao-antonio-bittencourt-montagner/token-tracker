@@ -7,9 +7,11 @@ import tkinter as tk
 from datetime import datetime
 from typing import Optional
 
-from .. import fmt
-from ..config import Config
-from ..service import Snapshot, UsageService
+from ...core import fmt
+from ...core.config import Config
+from ...core.paths import resource
+from ...core.timeutil import start_of_today
+from ...service import Snapshot, UsageService
 from . import theme
 from .alerts import AlertManager
 
@@ -114,16 +116,15 @@ class App:
     # ------------------------------------------------------------------ janela
     @staticmethod
     def _set_icon(win: tk.Misc) -> None:
-        """Usa assets/icone.ico (Windows) ou icone.png (outros) se existirem. Falha em silêncio."""
+        """Usa resources/icone.ico (Windows) ou icone.png (outros) se existirem. Falha em silêncio."""
         import os
 
-        base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "assets")
         try:
-            ico = os.path.join(base, "icone.ico")
+            ico = resource("icone.ico")
             if os.name == "nt" and os.path.exists(ico):
                 win.iconbitmap(default=ico)       # vale para todas as janelas do app
                 return
-            png = os.path.join(base, "icone.png")
+            png = resource("icone.png")
             if os.path.exists(png):
                 img = tk.PhotoImage(file=png)
                 win.iconphoto(True, img)
@@ -276,7 +277,7 @@ class App:
 
         if c.entries or not c.error:
             t5 = c.totals(now - 5 * 3600)
-            today0 = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            today0 = start_of_today(now)
             td = c.totals(today0)
             self.code_line.config(
                 text=f"Claude Code  5h: {fmt.tokens(t5.total)}  ·  hoje: {fmt.tokens(td.total)}\n"

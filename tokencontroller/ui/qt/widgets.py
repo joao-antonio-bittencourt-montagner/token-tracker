@@ -362,7 +362,7 @@ class BarChart(QWidget):
         self._hover = i if 0 <= i < len(self.data) else None
         self.update()
         if self._hover is not None:
-            from .. import fmt
+            from ...core import fmt
             d, fresh, cached = self.data[self._hover]
             QToolTip.showText(e.globalPosition().toPoint(),
                               f"{d}\nentrada+saída+cache escrito: {fmt.tokens(fresh)}\ncache lido: {fmt.tokens(cached)}", self)
@@ -372,7 +372,7 @@ class BarChart(QWidget):
         self.update()
 
     def paintEvent(self, _e) -> None:
-        from .. import fmt
+        from ...core import fmt
 
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)

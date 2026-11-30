@@ -13,11 +13,11 @@ import time
 from dataclasses import dataclass
 from typing import List, Optional
 
-from .api_usage import ApiResult, ApiUsageClient, DEFAULT_UA
-from .code_logs import CodeLogScanner, CodeUsage
-from .config import Config
-from .paths import app_dir, claude_code_roots, desktop_usage_file
-from .plan_usage import (HOUR_MS, WEEK_MS, Gauge, PlanStatus, PlanUsageReader, Sample, burn_rate)
+from .sources.api import ApiResult, ApiUsageClient, DEFAULT_UA
+from .sources.code_logs import CodeLogScanner, CodeUsage
+from .core.config import Config
+from .core.paths import app_dir, claude_code_roots, desktop_usage_file
+from .sources.desktop import (HOUR_MS, WEEK_MS, Gauge, PlanStatus, PlanUsageReader, Sample, burn_rate)
 
 KEEP_HISTORY_MS = 35 * 86400 * 1000
 
