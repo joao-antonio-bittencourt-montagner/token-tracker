@@ -4,19 +4,19 @@ Painel pequeno, sempre no topo, que mostra **quanto do seu limite do Claude voc�
 e **quantos tokens o Claude Code está gastando**. Código aberto (MIT), sem dependências.
 
 ```
-┌──────────────────────────────────────┐
-│ ● TokenController          ⟳ ≡ ⚙ ×  │
-│ SESSÃO (janela de 5h)           65%  │
-│ █████████████░░░░░░░                 │
-│ reseta em 1h 59min (seg 12:11)       │
-│ SEMANAL                         39%  │
-│ ███████▌│░░░░░░░░░░░                 │
+┌────────────────────────────────────────────┐
+│ ● TokenController          ⟳ ≡ ⚙ ×        │
+│ SESSÃO (janela de 5h)           65%        │
+│ █████████████░░░░░░░                       │
+│ reseta em 1h 59min (seg 12:11)             │
+│ SEMANAL                         39%        │
+│ ███████▌                                   │
 │ reseta em 4d 2h (sex 09:40) · ritmo +6 pts │
-│ ──────────────────────────────────── │
-│ Claude Code  5h: 87,7 mil · hoje: 175 mil │
-│ saída hoje 3,3 mil · 4 respostas     │
-│ plano há 2 min · lido há 4s          │
-└──────────────────────────────────────┘
+│ ───────────────────────────────────────────│
+│ Claude Code  5h: 87,7 mil · hoje: 175 mil  │
+│ saída hoje 3,3 mil · 4 respostas           │
+│ plano há 2 min · lido há 4s                │
+└────────────────────────────────────────────┘
 ```
 
 ## Por que confiar
