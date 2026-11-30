@@ -11,3 +11,6 @@ venv/
 dist/
 build/
 .preview_wheels/
+
+# Notas locais do Claude Code (dados da máquina)
+CLAUDE.local.md

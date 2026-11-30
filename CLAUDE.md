@@ -1,8 +1,8 @@
 # TokenController - contexto para o Claude Code
 
-Projeto pessoal do João (pt-BR; responder sempre em português). Monitor do uso do plano do Claude
+Projeto pessoal (pt-BR; responder sempre em português). Monitor do uso do plano do Claude
 (sessão 5h e semana) + tokens do Claude Code. Python, licença MIT, código aberto, editado no PyCharm/IntelliJ.
-Windows 11 é o alvo. Pasta: `C:\Jmj Desenvolvimento\Workspace-claude\TokenController`.
+Windows 11 é o alvo. Dados específicos da máquina do autor ficam em `CLAUDE.local.md` (fora do git).
 
 ## Arquitetura (camadas: core -> sources -> service -> ui/cli; nada de baixo importa algo de cima)
 - `tokencontroller/service.py` - junta as fontes num `Snapshot` (plan + code). Não depende de GUI.
@@ -13,7 +13,7 @@ Windows 11 é o alvo. Pasta: `C:\Jmj Desenvolvimento\Workspace-claude\TokenContr
   no formato `limits[]` (kind/group/percent/resets_at/scope) e no antigo (`five_hour.utilization`...).
   Produtos em `seven_day_breakdown.rows`. Leituras salvas em `%APPDATA%\TokenController\history.json`.
 - `tokencontroller/sources/desktop.py` - **reserva (estimada)**: `plan-usage-history.json` do Claude Desktop.
-  No PC do João (Desktop da Microsoft Store) fica em `%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\`.
+  No Desktop da Microsoft Store fica em `%LOCALAPPDATA%\Claude-Data\claude_<id>\`.
   Só atualiza quando o Desktop grava; reset é deduzido do histórico (impreciso).
 - `tokencontroller/sources/code_logs.py` - tokens reais do Claude Code (`~/.claude/projects/**/*.jsonl`), incremental,
   deduplicado por message.id+requestId. Nunca lê o texto das mensagens.
@@ -33,7 +33,6 @@ Windows 11 é o alvo. Pasta: `C:\Jmj Desenvolvimento\Workspace-claude\TokenContr
 - A única rede do programa é api.anthropic.com. Dependências externas são OK (PySide6).
 - `data_source`: auto (servidor com reserva local) | api | local.
 - Atalho com ícone: `scripts/criar_atalho.bat` -> `scripts/criar_atalho.ps1` (prefere pythonw do python.org).
-  Python do João: `C:\Users\joao.bittencourt\AppData\Local\Python\pythoncore-3.15-64\`.
 
 ## Estado atual / próximos passos
 1. Interface Qt já roda e foi revisada (30/11/2026). Painel redimensionável: arrastar bordas/cantos ou Ctrl+roda
@@ -42,12 +41,12 @@ Windows 11 é o alvo. Pasta: `C:\Jmj Desenvolvimento\Workspace-claude\TokenContr
    `qapp.setFont`; no painel os `SLabel` definem a fonte via QSS próprio. Prévia sem abrir janela: plataforma
    padrão do Windows + `widget.grab()` (com `QT_QPA_PLATFORM=offscreen` as fontes viram quadrados). Cuidado: cada
    prévia com `UsageService` real consulta o servidor e pode tomar 429.
-2. Objetivo do João: interface **bonita e agradável**, "o máximo possível". Tema escuro, destaque laranja #d97757.
+2. Objetivo do autor: interface **bonita e agradável**, "o máximo possível". Tema escuro, destaque laranja #d97757.
 3. Projeto reorganizado em pacotes (30/11/2026). Sem repositório remoto configurado.
    "App fecha do nada" (30/11/2026) era o painel ATRÁS da barra de tarefas (salvo em y=1014, sobre ela; a barra
    também é topmost e passa na frente ao ganhar foco) + várias cópias abertas. Correção: `Panel.keep_on_screen()`
    (encaixa na `availableGeometry` ao soltar/redimensionar/abrir/mudar monitor) e instância única via
-   `QLocalServer` (`INSTANCE_KEY` em `ui/qt/app.py`). Pedido do João: a cópia NOVA sempre substitui as antigas
+   `QLocalServer` (`INSTANCE_KEY` em `ui/qt/app.py`). Pedido do autor: a cópia NOVA sempre substitui as antigas
    (`_close_running_instances`: a antiga responde o PID, salva e sai; se travar ~3 s, `taskkill /F`).
    Servidor aceita ~1 consulta/2 min por login: com várias cópias, a perdedora entrava em backoff de 429 até 15 min
    ("atualizado há 19 min"). `ApiUsageClient._adopt_shared()` agora reaproveita a leitura de outro processo via
