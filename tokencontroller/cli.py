@@ -8,7 +8,10 @@ import sys
 import time
 
 from . import __version__
+from .core import log
 from .core.config import Config
+
+_log = log.get(__name__)
 
 
 def main(argv=None) -> int:
@@ -22,6 +25,9 @@ def main(argv=None) -> int:
     sub.add_parser("gui", help="abre o painel (padrão)")
     sub.add_parser("diagnostico", help="mostra onde o programa procurou os arquivos e o que achou")
     args = ap.parse_args(argv)
+    log.setup()
+    _log.info("Início: TokenController %s, comando '%s', Python %s (%s)", __version__, args.cmd or "gui",
+              sys.version.split()[0], sys.executable)
 
     if args.cmd == "config":
         cfg = Config.load()
@@ -52,11 +58,13 @@ def main(argv=None) -> int:
         from .ui.qt.app import run          # interface nova (PySide6)
         return run()
     except ImportError as exc:
+        _log.warning("PySide6 indisponível (%s); usando a interface tkinter", exc)
         print(f"PySide6 não disponível ({exc}); usando a interface simples em tkinter.\n"
               "Para a interface nova rode scripts\\instalar_dependencias.bat", file=sys.stderr)
     try:
         from .ui.tk.app import run
     except ImportError as exc:  # Python sem tkinter
+        _log.error("Nenhuma interface disponível: %s", exc)
         print(f"Não foi possível abrir a interface ({exc}).\n"
               "Instale o Python com o Tcl/Tk (padrão no instalador do python.org) "
               "ou use:  python -m tokencontroller report", file=sys.stderr)
@@ -70,7 +78,8 @@ def _diagnostico() -> int:
 
     cfg = Config.load()
     print(f"TokenController {__version__} · Python {sys.version.split()[0]} · {sys.executable}")
-    print(f"config: {Config.path()}\n")
+    print(f"config: {Config.path()}")
+    print(f"log:    {log.log_path()}\n")
     if "\\WindowsApps\\" in sys.executable:
         print("ATENÇÃO: este é o Python da Microsoft Store. Ele roda isolado e não enxerga a pasta\n"
               "%APPDATA%\\Claude do Claude Desktop. Instale o Python do python.org e recrie o atalho.\n")

@@ -25,6 +25,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import List, Optional, Tuple
 
+from ..core import log
+
+_log = log.get(__name__)
+
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 DEFAULT_UA = "TokenController/1.1 (monitor local; +github)"
 
@@ -149,6 +153,11 @@ class ApiUsageClient:
         self.last: Optional[ApiResult] = self._load_cache()
         self._next_at = 0.0
         self._backoff = 0.0
+        self._logged_error = ""             # último erro já registrado no log
+        if self.last is not None:
+            # leitura guardada ainda recente (programa reaberto): não consulta antes do intervalo,
+            # senão toda reabertura logo depois de uma consulta leva 429
+            self._next_at = (self.last.fetched_at or 0) + self.interval
 
     # Última resposta boa do servidor guardada em disco (só os números de uso, nunca o token).
     # Assim, se o programa abre e o servidor responde 429/erro, o painel mostra a última leitura
@@ -197,6 +206,7 @@ class ApiUsageClient:
         if self.last is not None and self.last.ok and (self.last.fetched_at or 0) >= (cached.fetched_at or 0):
             return False
         self.last = cached
+        _log.debug("Usando leitura de outro processo (de %s)", datetime.fromtimestamp(cached.fetched_at or 0))
         return True
 
     def fetch(self, roots: List[str], now: Optional[float] = None) -> ApiResult:
@@ -219,12 +229,27 @@ class ApiUsageClient:
             self._next_at = now + self.interval
         else:
             self._next_at = now + max(self.interval, self._backoff or 0)
+        self._log_result(res)
         if res.ok or self.last is None or not self.last.ok:
             self.last = res
         else:
             # erro passageiro: mantém o último valor bom, mas registra o erro
             self.last.error = res.error
         return res
+
+    def _log_result(self, res: ApiResult) -> None:
+        """Registra só mudanças (erro novo / servidor voltou), para uma queda longa não encher o log."""
+        prev = self._logged_error
+        if res.ok:
+            if prev:
+                _log.info("Servidor voltou a responder (sessão %.0f%%, semana %.0f%%)",
+                          res.five_pct or 0, res.week_pct or 0)
+            else:
+                _log.debug("Leitura ok: sessão %.0f%%, semana %.0f%%", res.five_pct or 0, res.week_pct or 0)
+            self._logged_error = ""
+        elif res.error != prev:
+            _log.warning("Consulta ao servidor falhou: %s", res.error)
+            self._logged_error = res.error
 
     def _get(self, token: str, now: float) -> ApiResult:
         req = urllib.request.Request(self.url, method="GET", headers={

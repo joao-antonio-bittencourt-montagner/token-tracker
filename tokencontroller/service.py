@@ -45,6 +45,8 @@ class ApiHistory:
         except (OSError, ValueError):
             samples = []
         samples = [x for x in samples if isinstance(x, dict) and x.get("t", 0) >= t_ms - KEEP_HISTORY_MS]
+        if any(x.get("t") == t_ms for x in samples):
+            return                      # mesma leitura já gravada (por outro processo ou antes de reabrir)
         samples.append({"t": t_ms, "org": "servidor", "u": {"fh": fh, "sd": sd}})
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as out:

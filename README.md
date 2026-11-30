@@ -68,6 +68,8 @@ No Windows (scripts na pasta `scripts\`):
   área de trabalho e no menu Iniciar (dá para fixar na barra de tarefas pelo menu Iniciar);
 - rode `iniciar_com_windows.bat` se quiser que ele abra junto com o PC;
 - `diagnostico.bat` mostra onde o programa procurou os arquivos;
+- algo estranho? O log fica em `%APPDATA%\TokenController\tokencontroller.log` (ou bandeja → **Abrir log**).
+  Registra início/fim, erros, falhas do servidor e cópias substituídas; nunca o token nem suas mensagens;
 - ou dê duplo clique em `TokenController.pyw` na raiz (abre sem janela de console).
 
 O ícone fica em `tokencontroller/resources/icone.ico` e é gerado por `tools/gerar_icone.py`

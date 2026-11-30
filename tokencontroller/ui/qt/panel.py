@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor, QCursor, QFont, QGuiApplication, QPainter, QPa
 from PySide6.QtWidgets import (QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QLayout, QMenu,
                                QStackedWidget, QVBoxLayout, QWidget)
 
-from ...core import fmt
+from ...core import fmt, log
 from ...core.timeutil import start_of_today
 from ...service import Snapshot
 from . import theme as T
@@ -25,6 +25,7 @@ from .widgets import IconButton, RingGauge
 SHADOW = 14                 # margem transparente em volta do cartão (sombra + área de agarrar a borda)
 GRIP = SHADOW + 4           # distância da borda da janela que conta como "borda" para redimensionar
 BASE_W = {False: 330, True: 300}   # largura do cartão na escala 1.0 (completo / compacto)
+_log = log.get(__name__)
 SCALE_MIN, SCALE_MAX = 0.75, 2.0
 STALE_FORECAST_S = 10 * 60   # leitura mais velha que isso: previsão de 100% aparece apagada, com a idade
 PRESETS = (("Pequeno", 0.85), ("Normal", 1.0), ("Grande", 1.25), ("Muito grande", 1.5))
@@ -352,6 +353,8 @@ class Panel(QWidget):
         if card.top() + dy < area.top():
             dy = area.top() - card.top()
         if dx or dy:
+            _log.info("Painel encaixado na tela: (%d, %d) -> (%d, %d)", self.x(), self.y(),
+                      self.x() + dx, self.y() + dy)
             self.move(self.x() + dx, self.y() + dy)
             return True
         return False

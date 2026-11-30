@@ -7,7 +7,7 @@ import tkinter as tk
 from datetime import datetime
 from typing import Optional
 
-from ...core import fmt
+from ...core import fmt, log
 from ...core.config import Config
 from ...core.paths import resource
 from ...core.timeutil import start_of_today
@@ -15,6 +15,7 @@ from ...service import Snapshot, UsageService
 from . import theme
 from .alerts import AlertManager
 
+_log = log.get(__name__)
 
 class GaugeRow(tk.Frame):
     def __init__(self, master, title: str):
@@ -201,8 +202,8 @@ class App:
         while not self._stop.is_set():
             try:
                 self.queue.put(self.svc.snapshot())
-            except Exception as exc:  # noqa: BLE001 - nunca derrubar o painel por causa de leitura
-                print("TokenController: erro ao ler dados:", exc)
+            except Exception:  # noqa: BLE001 - nunca derrubar o painel por causa de leitura
+                _log.exception("Erro ao ler dados")
             self._refresh_now.wait(timeout=self.cfg.refresh_seconds)
             self._refresh_now.clear()
 

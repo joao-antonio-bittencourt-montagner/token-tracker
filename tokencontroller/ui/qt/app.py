@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import getpass
+import logging
 import os
 import re
 import signal
@@ -12,16 +13,20 @@ import threading
 import time
 from typing import Optional
 
-from PySide6.QtCore import QObject, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtCore import QObject, QRectF, Qt, QtMsgType, QTimer, QUrl, Signal, qInstallMessageHandler
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+from ...core import log
 from ...core.config import Config
 from ...core.paths import resource
 from ...service import Snapshot, UsageService
 from . import theme as T
 from .panel import Panel
+
+_log = log.get(__name__)
+_log_qt = log.get("tokencontroller.qt")
 
 # Canal local (named pipe no Windows) para manter uma cópia só por usuário. Nada sai da máquina.
 INSTANCE_KEY = "TokenController-" + re.sub(r"\W", "_", getpass.getuser())
@@ -98,6 +103,7 @@ class QtApp:
             menu.addAction("Detalhes e gráficos", self.open_details)
             menu.addAction("Atualizar agora", self.refresh)
             menu.addAction("Configurações", self.open_settings)
+            menu.addAction("Abrir log", self.open_log)
             menu.addSeparator()
             menu.addAction("Sair", self.quit)
             self.tray.setContextMenu(menu)
@@ -156,12 +162,15 @@ class QtApp:
         self._ipc = QLocalServer()
         QLocalServer.removeServer(INSTANCE_KEY)          # sobra de execução anterior (Linux/macOS)
         if not self._ipc.listen(INSTANCE_KEY):
+            _log.warning("Não foi possível escutar %s (%s); abrir de novo não fechará esta cópia",
+                         INSTANCE_KEY, self._ipc.errorString())
             return
 
         def on_connection():
             conn = self._ipc.nextPendingConnection()
             if conn is None:
                 return
+            _log.info("Outra cópia foi aberta: esta (PID %d) vai fechar", os.getpid())
             conn.write(str(os.getpid()).encode())
             conn.flush()
             conn.waitForBytesWritten(500)
@@ -217,8 +226,8 @@ class QtApp:
         while not self._stop.is_set():
             try:
                 self.bridge.snapshot.emit(self.svc.snapshot())
-            except Exception as exc:  # noqa: BLE001
-                print("TokenController: erro ao ler dados:", exc, file=sys.stderr)
+            except Exception:  # noqa: BLE001 - nunca derrubar o painel por causa de uma leitura
+                _log.exception("Erro ao ler dados")
             self._wake.wait(timeout=self.cfg.refresh_seconds)
             self._wake.clear()
 
@@ -277,6 +286,12 @@ class QtApp:
         self.details.raise_()
         self.details.activateWindow()
 
+    def open_log(self):
+        path = log.log_path()
+        if not os.path.exists(path):
+            open(path, "a", encoding="utf-8").close()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
     def open_settings(self):
         from .settings import SettingsDialog
 
@@ -291,6 +306,7 @@ class QtApp:
         self.refresh()
 
     def quit(self):
+        _log.info("Encerrando (PID %d)", os.getpid())
         self._stop.set()
         self._wake.set()
         self.cfg.x, self.cfg.y = self.panel.x(), self.panel.y()
@@ -323,9 +339,14 @@ def _close_running_instances(max_rounds: int = 10) -> int:
                 pid = None
         sock.disconnectFromServer()
         if pid is not None and pid != os.getpid():
-            if not _wait_exit(pid, 3.0):
+            if _wait_exit(pid, 3.0):
+                _log.info("Cópia anterior (PID %d) fechou sozinha", pid)
+            else:
+                _log.warning("Cópia anterior (PID %d) não fechou em 3 s; encerrando à força", pid)
                 _kill(pid)
                 _wait_exit(pid, 2.0)
+        else:
+            _log.warning("Cópia anterior não respondeu com o PID (pode estar travada)")
         closed += 1
     return closed
 
@@ -369,7 +390,18 @@ def _kill(pid: int) -> None:
         pass
 
 
+def _qt_message(mode, _context, message):
+    """Avisos internos do Qt (sem console no pythonw) vão para o log."""
+    level = {QtMsgType.QtDebugMsg: logging.DEBUG, QtMsgType.QtInfoMsg: logging.INFO,
+             QtMsgType.QtWarningMsg: logging.WARNING}.get(mode, logging.ERROR)
+    _log_qt.log(level, "%s", message)
+
+
 def run() -> int:
+    qInstallMessageHandler(_qt_message)
     QApplication.instance() or QApplication(sys.argv)
     _close_running_instances()                      # a cópia nova sempre substitui as antigas
-    return QtApp(Config.load()).run()
+    _log.info("Painel aberto (PID %d)", os.getpid())
+    code = QtApp(Config.load()).run()
+    _log.info("Painel fechado (código %s)", code)
+    return code

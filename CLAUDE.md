@@ -21,6 +21,10 @@ Windows 11 é o alvo. Dados específicos da máquina do autor ficam em `CLAUDE.l
   modo compacto), `app.py` (bandeja com ícone dinâmico, notificações, thread de leitura -> Signal),
   `details.py` (abas com cartões, gráficos QPainter, tabelas), `settings.py`, `widgets.py`, `theme.py` (paleta + QSS).
 - `tokencontroller/ui/tk/` - interface antiga em tkinter, só como reserva se PySide6 faltar.
+- Log: `core/log.py` -> `%APPDATA%\TokenController\tokencontroller.log` (1 MB x 3, `log.setup()` no `cli.main`,
+  captura exceções não tratadas e de threads; avisos do Qt via `qInstallMessageHandler`). Use `log.get(__name__)`,
+  nunca `print` (pythonw não tem console). NUNCA logar token, resposta crua do servidor ou texto de mensagens.
+  A API só registra mudanças de estado (erro novo / voltou), não cada falha repetida.
 - `tokencontroller/core/` - `config.py`, `paths.py` (inclui `resource()` e `launcher_path()`; NUNCA calcular caminho
   com `dirname(dirname(__file__))` nos módulos), `fmt.py`, `timeutil.py` (`start_of_today`).
 - `tokencontroller/resources/` - ícones. `scripts/` - .bat/.ps1 do Windows. `tools/` - ferramentas de dev.

@@ -152,12 +152,26 @@ class ApiTests(unittest.TestCase):
         c = ApiUsageClient(url=self.url, cache_path=cache)
         self.assertTrue(c.fetch([self.root]).ok)
         Fake.mode = "429"
-        c2 = ApiUsageClient(url=self.url, cache_path=cache)   # programa reaberto
-        r = c2.fetch([self.root])
+        now = time.time()
+        c2 = ApiUsageClient(url=self.url, cache_path=cache)   # programa reaberto logo em seguida
+        r = c2.fetch([self.root], now)
+        self.assertTrue(r.ok)                          # usa a leitura guardada...
+        self.assertEqual(len(Fake.seen), 1)            # ...sem consultar de novo (evita o 429)
+        r = c2.fetch([self.root], now + c2.interval + 1)   # passado o intervalo, consulta
         self.assertFalse(r.ok)
-        self.assertTrue(c2.last.ok)                    # usa a última leitura exata guardada
+        self.assertTrue(c2.last.ok)                    # e mantém a última leitura exata guardada
         self.assertEqual(c2.last.five_pct, c.last.five_pct)
         self.assertIn("429", c2.last.error)
+
+    def test_history_ignores_same_reading_twice(self):
+        from tokencontroller.service import ApiHistory
+
+        h = ApiHistory(os.path.join(self.root, "history.json"))
+        t = int(time.time() * 1000)
+        h.add(t, 50.0, 5.0)
+        h.add(t, 50.0, 5.0)                             # outro processo grava a mesma leitura
+        h.add(t + 120_000, 52.0, 5.0)
+        self.assertEqual(len(h.rows()), 2)
 
     def test_second_process_reuses_fresh_reading(self):
         cache = os.path.join(self.root, "last_usage.json")
