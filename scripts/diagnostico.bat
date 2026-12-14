@@ -1,6 +1,6 @@
 @echo off
-REM Mostra onde o TokenController procura os arquivos do Claude e o que encontrou.
+REM Mostra onde o Tokanner procura os arquivos do Claude e o que encontrou.
 cd /d "%~dp0.."
-python -m tokencontroller diagnostico
+python -m tokanner diagnostico
 echo.
 pause

@@ -1,6 +1,6 @@
 @echo off
-REM Instala as dependencias do TokenController (PySide6 = interface Qt), lidas do pyproject.toml.
-REM O "-e ." instala em modo editavel: o comando "tokencontroller" passa a existir e usa o codigo desta pasta.
+REM Instala as dependencias do Tokanner (PySide6 = interface Qt), lidas do pyproject.toml.
+REM O "-e ." instala em modo editavel: o comando "tokanner" passa a existir e usa o codigo desta pasta.
 cd /d "%~dp0.."
 python -m pip install --upgrade pip
 python -m pip install -e .

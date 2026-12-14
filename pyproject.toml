@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tokencontroller"
+name = "tokanner"
 dynamic = ["version"]
 description = "Monitor local do uso do plano do Claude (sessão de 5h e semana) e dos tokens do Claude Code."
 readme = "README.md"
@@ -14,16 +14,16 @@ dependencies = [
 ]
 
 [project.scripts]
-tokencontroller = "tokencontroller.cli:main"
+tokanner = "tokanner.cli:main"
 
 [project.gui-scripts]
-tokencontroller-gui = "tokencontroller.cli:gui_main"
+tokanner-gui = "tokanner.cli:gui_main"
 
 [tool.setuptools.dynamic]
-version = { attr = "tokencontroller.__version__" }
+version = { attr = "tokanner.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["tokencontroller*"]
+include = ["tokanner*"]
 
 [tool.setuptools.package-data]
-tokencontroller = ["resources/*"]
+tokanner = ["resources/*"]

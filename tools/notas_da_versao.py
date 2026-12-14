@@ -21,7 +21,7 @@ def section(version: str) -> str:
 
 
 def package_version() -> str:
-    with open(os.path.join(ROOT, "tokencontroller", "__init__.py"), encoding="utf-8") as fh:
+    with open(os.path.join(ROOT, "tokanner", "__init__.py"), encoding="utf-8") as fh:
         return re.search(r'__version__\s*=\s*"([^"]+)"', fh.read()).group(1)
 
 
@@ -30,7 +30,7 @@ def main(argv) -> int:
         raise SystemExit(__doc__)
     version = argv[0].lstrip("v")
     if "--conferir" in argv and version != package_version():
-        raise SystemExit(f"Tag v{version} não bate com __version__ = {package_version()} em tokencontroller/__init__.py")
+        raise SystemExit(f"Tag v{version} não bate com __version__ = {package_version()} em tokanner/__init__.py")
     sys.stdout.reconfigure(encoding="utf-8")
     print(section(version))
     return 0

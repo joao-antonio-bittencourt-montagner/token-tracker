@@ -12,9 +12,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import tokencontroller  # noqa: E402
+import tokanner  # noqa: E402
 
-OPTIONAL = {"tokencontroller.ui.qt": "PySide6", "tokencontroller.ui.tk": "tkinter"}
+OPTIONAL = {"tokanner.ui.qt": "PySide6", "tokanner.ui.tk": "tkinter"}
 
 
 def _available(lib: str) -> bool:
@@ -24,7 +24,7 @@ def _available(lib: str) -> bool:
 class ImportTests(unittest.TestCase):
     def test_every_module_imports(self):
         checked, skipped = [], []
-        for m in pkgutil.walk_packages(tokencontroller.__path__, "tokencontroller."):
+        for m in pkgutil.walk_packages(tokanner.__path__, "tokanner."):
             needs = next((lib for pre, lib in OPTIONAL.items() if m.name.startswith(pre)), None)
             if needs and not _available(needs):
                 skipped.append(m.name)
@@ -32,13 +32,13 @@ class ImportTests(unittest.TestCase):
             with self.subTest(module=m.name):
                 importlib.import_module(m.name)
             checked.append(m.name)
-        self.assertIn("tokencontroller.service", checked)
+        self.assertIn("tokanner.service", checked)
         self.assertGreater(len(checked), 10)
 
     def test_version_matches_changelog(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as fh:
-            self.assertIn(f"## {tokencontroller.__version__}", fh.read(),
+            self.assertIn(f"## {tokanner.__version__}", fh.read(),
                           "a versão em __init__.py precisa de uma seção no CHANGELOG.md")
 
 

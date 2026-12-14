@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tokencontroller.sources.api import ApiUsageClient, parse_usage, read_token  # noqa: E402
+from tokanner.sources.api import ApiUsageClient, new_fields, parse_usage, read_token  # noqa: E402
 
 NEW_FORMAT = {
     "limits": [
@@ -91,6 +91,35 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(r.week_reset_ms)
         self.assertEqual(r.extra_rows[0][0], "Opus (semana)")
 
+    def test_parse_credits(self):
+        raw = dict(NEW_FORMAT, promo_credits={
+            "display_name": "Claude Duet credit", "resets_at": "2026-12-14T19:00:00Z",
+            "used": {"amount_minor": 2358, "exponent": 2, "currency": "USD"},
+            "limit": {"amount_minor": 50000, "exponent": 2, "currency": "USD"}})
+        r = parse_usage(raw)
+        self.assertEqual(len(r.credits), 1)
+        c = r.credits[0]
+        self.assertEqual((c.label, c.used, c.limit, c.currency), ("Claude Duet credit", 23.58, 500.0, "USD"))
+        self.assertAlmostEqual(c.percent, 4.716)
+        self.assertIsNotNone(c.reset_ms)
+        # lista em dólares soltos e uso extra pago com casas decimais
+        r = parse_usage(dict(NEW_FORMAT, promo_credits=[{"name": "X", "used_dollars": 1.5, "limit_dollars": 10}],
+                             extra_usage={"is_enabled": True, "used_credits": 1234, "monthly_limit": 5000,
+                                          "decimal_places": 2, "currency": "USD"}))
+        self.assertEqual([(c.label, c.used, c.limit) for c in r.credits],
+                         [("X", 1.5, 10.0), ("Uso extra (créditos pagos)", 12.34, 50.0)])
+
+    def test_parse_credits_absent_or_weird(self):
+        self.assertEqual(parse_usage(dict(NEW_FORMAT, promo_credits=None, extra_usage={"is_enabled": False})).credits,
+                         [])
+        r = parse_usage(dict(NEW_FORMAT, promo_credits={"foo": "bar", "used": "muito"}))
+        self.assertTrue(r.ok)
+        self.assertEqual(r.credits, [])
+
+    def test_new_fields_only_names(self):
+        self.assertEqual(new_fields({"five_hour": {}, "pace": None, "nova_coisa": {"x": 1}, "flag": False}),
+                         ["nova_coisa"])
+
     def test_parse_unknown_format(self):
         self.assertFalse(parse_usage({"x": 1}).ok)
 
@@ -106,7 +135,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(r.five_pct, 57)
         h = Fake.seen[-1]
         self.assertEqual(h["Authorization"], "Bearer tok-123")
-        self.assertTrue(h["User-Agent"].startswith("TokenController"))
+        self.assertTrue(h["User-Agent"].startswith("Tokanner"))
         # dentro do intervalo não consulta de novo
         c.fetch([self.root])
         self.assertEqual(len(Fake.seen), 1)
@@ -164,7 +193,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn("429", c2.last.error)
 
     def test_history_ignores_same_reading_twice(self):
-        from tokencontroller.service import ApiHistory
+        from tokanner.service import ApiHistory
 
         h = ApiHistory(os.path.join(self.root, "history.json"))
         t = int(time.time() * 1000)
@@ -200,8 +229,8 @@ class ApiTests(unittest.TestCase):
 
     def test_service_uses_server_and_writes_history(self):
         os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = self.root
-        from tokencontroller.core.config import Config
-        from tokencontroller.service import UsageService
+        from tokanner.core.config import Config
+        from tokanner.service import UsageService
 
         cfg = Config(claude_code_dirs=[self.root])
         os.makedirs(os.path.join(self.root, "projects"), exist_ok=True)
@@ -225,8 +254,8 @@ class ApiTests(unittest.TestCase):
 
     def test_service_local_mode_never_calls_server(self):
         os.environ["APPDATA"] = os.environ["XDG_CONFIG_HOME"] = self.root
-        from tokencontroller.core.config import Config
-        from tokencontroller.service import UsageService
+        from tokanner.core.config import Config
+        from tokanner.service import UsageService
 
         svc = UsageService(Config(data_source="local", claude_code_dirs=[self.root]))
         svc.api.url = self.url

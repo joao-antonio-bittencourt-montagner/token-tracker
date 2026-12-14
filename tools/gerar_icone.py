@@ -1,4 +1,4 @@
-"""Gera o ícone do app: tokencontroller/resources/icone.ico (+ icone.png 256 px).
+"""Gera o ícone do app: tokanner/resources/icone.ico (+ icone.png 256 px).
 
     python tools/gerar_icone.py              # gera o ícone escolhido (ESTILO abaixo)
     python tools/gerar_icone.py --comparar   # folha docs/icones-comparacao.png com todas as opções
@@ -21,7 +21,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QFont, QGuiApplicat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
-ESTILO = "aneis"
+ESTILO = "tucano"
 
 # paleta do app (ui/qt/theme.py)
 BG_TOP, BG_BOTTOM = QColor("#2a2a33"), QColor("#121216")
@@ -184,7 +184,177 @@ def estilo_ficha(p: QPainter, size: int) -> None:
         _hexagon(p, c, hex_r * 0.45, ORANGE)
 
 
-ESTILOS = {"aneis": estilo_aneis, "medidor": estilo_medidor, "ficha": estilo_ficha}
+CYAN, CYAN_GLOW = QColor("#5ee7ff"), QColor("#1fb6e0")
+INK = QColor("#0b0b0f")              # penas pretas do tucano
+
+
+def _rounded_clip(s: float, small: bool) -> QPainterPath:
+    m = 0 if small else 8 * s
+    r = QRectF(m, m, 256 * s - 2 * m, 256 * s - 2 * m)
+    rad = r.width() * (0.2 if small else 0.235)
+    path = QPainterPath()
+    path.addRoundedRect(r, rad, rad)
+    return path
+
+
+def _beak_path(s: float, big: bool) -> QPainterPath:
+    """Bico do tucano: base na cabeça, curva por cima e ponta caída para baixo à direita."""
+    def pt(x, y):
+        return QPointF(x * s, y * s)
+
+    b = QPainterPath()
+    if big:
+        b.moveTo(pt(122, 80))
+        b.cubicTo(pt(165, 52), pt(228, 60), pt(244, 112))      # dorso curvo
+        b.cubicTo(pt(249, 130), pt(248, 148), pt(240, 160))    # ponta caindo, afinada
+        b.cubicTo(pt(222, 146), pt(174, 142), pt(126, 144))    # parte de baixo, quase reta
+        b.cubicTo(pt(112, 128), pt(112, 96), pt(122, 80))      # base (some atrás da cabeça)
+    else:
+        b.moveTo(pt(104, 70))
+        b.cubicTo(pt(158, 38), pt(238, 52), pt(252, 116))
+        b.cubicTo(pt(256, 138), pt(254, 160), pt(244, 176))
+        b.cubicTo(pt(220, 162), pt(160, 158), pt(108, 160))
+        b.cubicTo(pt(92, 134), pt(92, 96), pt(104, 70))
+    b.closeSubpath()
+    return b
+
+
+def _scanner_eye(p: QPainter, c: QPointF, s: float) -> None:
+    """Olho de scanner: anel ciano com brilho, mira e linha de varredura."""
+    halo = QRadialGradient(c, 34 * s)
+    halo.setColorAt(0.0, QColor(94, 231, 255, 120))
+    halo.setColorAt(1.0, QColor(94, 231, 255, 0))
+    p.setPen(Qt.NoPen)
+    p.setBrush(halo)
+    p.drawEllipse(c, 34 * s, 34 * s)
+    # anel
+    ring = QConicalGradient(c, 90)
+    ring.setColorAt(0.0, CYAN)
+    ring.setColorAt(0.5, CYAN_GLOW)
+    ring.setColorAt(1.0, CYAN)
+    p.setPen(QPen(QBrush(ring), 5.5 * s))
+    p.setBrush(QColor("#06131a"))
+    p.drawEllipse(c, 17 * s, 17 * s)
+    # marcas de mira (4 tracinhos fora do anel)
+    p.setPen(QPen(CYAN, 3 * s, Qt.SolidLine, Qt.RoundCap))
+    for ang in (45, 135, 225, 315):
+        a = math.radians(ang)
+        p.drawLine(QPointF(c.x() + 23 * s * math.cos(a), c.y() - 23 * s * math.sin(a)),
+                   QPointF(c.x() + 28 * s * math.cos(a), c.y() - 28 * s * math.sin(a)))
+    # pupila
+    pup = QRadialGradient(c, 8 * s)
+    pup.setColorAt(0.0, QColor("#e8fbff"))
+    pup.setColorAt(0.45, CYAN)
+    pup.setColorAt(1.0, QColor(31, 182, 224, 0))
+    p.setPen(Qt.NoPen)
+    p.setBrush(pup)
+    p.drawEllipse(c, 8 * s, 8 * s)
+    # linha de varredura atravessando o olho
+    scan = QLinearGradient(QPointF(c.x() - 30 * s, c.y()), QPointF(c.x() + 30 * s, c.y()))
+    scan.setColorAt(0.0, QColor(94, 231, 255, 0))
+    scan.setColorAt(0.5, QColor(220, 250, 255, 255))
+    scan.setColorAt(1.0, QColor(94, 231, 255, 0))
+    p.setPen(QPen(QBrush(scan), 3.2 * s, Qt.SolidLine, Qt.RoundCap))
+    p.drawLine(QPointF(c.x() - 32 * s, c.y() + 2 * s), QPointF(c.x() + 32 * s, c.y() + 2 * s))
+
+
+def estilo_tucano(p: QPainter, size: int) -> None:
+    """Tokanner: tucano de perfil, bico laranja (cor do app) e olho de scanner ciano."""
+    s = size / 256
+    small = size <= 32
+    bg = QColor("#2b2d3a"), QColor("#111218")
+    m = 0 if small else 8 * s
+    r = QRectF(m, m, 256 * s - 2 * m, 256 * s - 2 * m)
+    rad = r.width() * (0.2 if small else 0.235)
+    g = QLinearGradient(r.topLeft(), r.bottomLeft())
+    g.setColorAt(0, bg[0])
+    g.setColorAt(1, bg[1])
+    p.setPen(Qt.NoPen)
+    p.setBrush(g)
+    p.drawRoundedRect(r, rad, rad)
+    p.save()
+    p.setClipPath(_rounded_clip(s, small))
+
+    def pt(x, y):
+        return QPointF(x * s, y * s)
+
+    def beak_gradient():
+        g_ = QLinearGradient(pt(118, 70), pt(246, 160))
+        g_.setColorAt(0.0, QColor("#ffd24a"))            # base amarelada
+        g_.setColorAt(0.45, QColor("#ff9b2f"))           # laranja vivo
+        g_.setColorAt(0.8, QColor("#f0652a"))
+        g_.setColorAt(1.0, QColor("#d8432a"))            # perto da ponta, avermelhado
+        return g_
+
+    # brilho suave atrás da cabeça: o preto do tucano não some no fundo escuro
+    glow = QRadialGradient(pt(92, 104), 110 * s)
+    glow.setColorAt(0, QColor(70, 150, 190, 70))
+    glow.setColorAt(1, QColor(70, 150, 190, 0))
+    p.setBrush(glow)
+    p.drawEllipse(pt(92, 104), 110 * s, 110 * s)
+
+    if small:
+        # silhueta: cabeça + bico + garganta + ponto ciano (lê bem em 16 px)
+        p.setBrush(INK)
+        p.drawEllipse(pt(64, 118), 66 * s, 66 * s)
+        p.drawEllipse(pt(40, 250), 92 * s, 92 * s)
+        p.setBrush(QColor("#fff3e6"))
+        p.drawEllipse(pt(98, 168), 28 * s, 26 * s)
+        p.setBrush(beak_gradient())
+        p.drawPath(_beak_path(s, big=False))
+        p.setBrush(CYAN)
+        p.drawEllipse(pt(70, 104), 24 * s, 24 * s)
+        p.restore()
+        return
+
+    # o desenho grande vai um pouco reduzido e centralizado: a ponta do bico não encosta na borda
+    p.translate(14 * s, 16 * s)
+    p.scale(0.88, 0.88)
+    # corpo e cabeça
+    p.setBrush(INK)
+    p.drawEllipse(pt(60, 250), 110 * s, 104 * s)         # peito/corpo saindo pela borda de baixo
+    p.drawEllipse(pt(84, 112), 56 * s, 56 * s)           # cabeça
+    # luz de contorno na nuca (separa o preto do fundo)
+    rim = QLinearGradient(pt(30, 60), pt(110, 140))
+    rim.setColorAt(0, QColor(160, 220, 245, 150))
+    rim.setColorAt(1, QColor(160, 220, 245, 0))
+    p.setPen(QPen(QBrush(rim), 3.5 * s, Qt.SolidLine, Qt.RoundCap))
+    p.setBrush(Qt.NoBrush)
+    p.drawArc(QRectF(28 * s, 56 * s, 112 * s, 112 * s), 80 * 16, 120 * 16)
+    p.setPen(Qt.NoPen)
+    # garganta branca, encostada embaixo do bico
+    throat = QRadialGradient(pt(116, 146), 40 * s)
+    throat.setColorAt(0, QColor("#fffdf8"))
+    throat.setColorAt(1, QColor("#efe2d4"))
+    p.setBrush(throat)
+    p.drawEllipse(pt(114, 152), 30 * s, 32 * s)
+    # bico
+    path = _beak_path(s, big=True)
+    p.setBrush(beak_gradient())
+    p.drawPath(path)
+    p.save()
+    p.setClipPath(path, Qt.IntersectClip)
+    p.setBrush(QColor("#1b1012"))                        # ponta escura (tucano-toco)
+    p.drawEllipse(pt(254, 152), 20 * s, 28 * s)
+    shine = QLinearGradient(pt(150, 64), pt(150, 92))    # brilho no dorso
+    shine.setColorAt(0, QColor(255, 255, 255, 140))
+    shine.setColorAt(1, QColor(255, 255, 255, 0))
+    p.setBrush(shine)
+    p.drawEllipse(pt(180, 76), 50 * s, 12 * s)
+    p.restore()
+    # linha entre a parte de cima e a de baixo do bico
+    jaw = QPainterPath(pt(128, 122))
+    jaw.cubicTo(pt(168, 112), pt(214, 118), pt(240, 152))
+    p.setPen(QPen(QColor(120, 40, 15, 160), 2.4 * s, Qt.SolidLine, Qt.RoundCap))
+    p.setBrush(Qt.NoBrush)
+    p.drawPath(jaw)
+    p.setPen(Qt.NoPen)
+    # olho de scanner
+    _scanner_eye(p, pt(86, 100), s)
+    p.restore()
+
+
+ESTILOS = {"tucano": estilo_tucano, "aneis": estilo_aneis, "medidor": estilo_medidor, "ficha": estilo_ficha}
 
 
 # ---------------------------------------------------------------- saída
@@ -260,7 +430,7 @@ def main(argv) -> int:
         print("ok:", out)
         return 0
     style = next((a for a in argv if a in ESTILOS), ESTILO)
-    res = os.path.join(ROOT, "tokencontroller", "resources")
+    res = os.path.join(ROOT, "tokanner", "resources")
     write_ico(os.path.join(res, "icone.ico"), [render(style, n) for n in ICO_SIZES])
     render(style, 256).save(os.path.join(res, "icone.png"))
     print("ok:", os.path.join(res, "icone.ico"), f"(estilo {style})")

@@ -1,4 +1,4 @@
-# Cria atalhos do TokenController com o ícone próprio.
+# Cria atalhos do Tokanner com o ícone próprio.
 #   -Local Desktop   -> área de trabalho (padrão)
 #   -Local Menu      -> menu Iniciar
 #   -Local Startup   -> abrir junto com o Windows
@@ -14,8 +14,8 @@ foreach ($l in $locais) {
     }
 }
 $raiz = Split-Path -Parent $PSScriptRoot
-$pyw  = Join-Path $raiz "TokenController.pyw"
-$ico  = Join-Path $raiz "tokencontroller\resources\icone.ico"
+$pyw  = Join-Path $raiz "Tokanner.pyw"
+$ico  = Join-Path $raiz "tokanner\resources\icone.ico"
 
 # Prefere o Python do python.org. O da Microsoft Store (pasta WindowsApps) roda isolado e
 # NAO enxerga a pasta %APPDATA%\Claude, onde o Claude Desktop grava o historico de uso.
@@ -45,13 +45,19 @@ $pastas = @{
 }
 $shell = New-Object -ComObject WScript.Shell
 foreach ($l in $locais) {
-    $lnk = Join-Path $pastas[$l] "TokenController.lnk"
+    # atalho do nome antigo (TokenController, até a 1.2): aponta para um .pyw que não existe mais
+    $antigo = Join-Path $pastas[$l] "TokenController.lnk"
+    if (Test-Path $antigo) {
+        Remove-Item $antigo -Force
+        Write-Host "Atalho antigo removido: $antigo" -ForegroundColor Yellow
+    }
+    $lnk = Join-Path $pastas[$l] "Tokanner.lnk"
     $s = $shell.CreateShortcut($lnk)
     $s.TargetPath = $pythonw
     $s.Arguments = "`"$pyw`""
     $s.WorkingDirectory = $raiz
     $s.IconLocation = "$ico,0"
-    $s.Description = "TokenController - monitor local de uso do Claude"
+    $s.Description = "Tokanner - monitor local de uso do Claude"
     $s.Save()
     Write-Host "Atalho criado: $lnk" -ForegroundColor Green
 }

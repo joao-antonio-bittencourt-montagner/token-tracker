@@ -9,10 +9,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tokencontroller.core import fmt  # noqa: E402
-from tokencontroller.sources.code_logs import CodeLogScanner, parse_line, short_model  # noqa: E402
-from tokencontroller.core.config import Config  # noqa: E402
-from tokencontroller.sources.desktop import FIVE_HOURS_MS, Gauge, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
+from tokanner.core import fmt  # noqa: E402
+from tokanner.sources.code_logs import CodeLogScanner, parse_line, short_model  # noqa: E402
+from tokanner.core.config import Config  # noqa: E402
+from tokanner.sources.desktop import FIVE_HOURS_MS, Gauge, PlanUsageReader, WEEK_MS, window_start  # noqa: E402
 
 MIN = 60_000
 
@@ -209,19 +209,81 @@ class ForecastTests(unittest.TestCase):
 
 class LaunchCommandTests(unittest.TestCase):
     def test_from_source_uses_pyw(self):
-        from tokencontroller.core.paths import launch_command
+        from tokanner.core.paths import launch_command
 
-        self.assertTrue(launch_command().endswith('TokenController.pyw"'))
+        self.assertTrue(launch_command().endswith('Tokanner.pyw"'))
 
     def test_frozen_exe_runs_itself(self):
         from unittest import mock
 
-        from tokencontroller.core import paths
+        from tokanner.core import paths
 
         with mock.patch.object(sys, "frozen", True, create=True), \
-                mock.patch.object(sys, "executable", r"C:\Programas\TokenController.exe"):
+                mock.patch.object(sys, "executable", r"C:\Programas\Tokanner.exe"):
             self.assertTrue(paths.is_frozen())
-            self.assertEqual(paths.launch_command(), r'"C:\Programas\TokenController.exe"')
+            self.assertEqual(paths.launch_command(), r'"C:\Programas\Tokanner.exe"')
+
+
+class LegacyMigrationTests(unittest.TestCase):
+    """Pasta de dados do nome antigo (TokenController) -> Tokanner, na 1ª abertura."""
+
+    def setUp(self):
+        from unittest import mock
+
+        from tokanner.core import paths
+
+        self.paths = paths
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"APPDATA": self.tmp.name, "XDG_CONFIG_HOME": self.tmp.name})
+        self.env.start()
+        paths._migrated = False
+        paths.migration_note = None
+        self.old = os.path.join(self.tmp.name, "TokenController")
+        self.new = os.path.join(self.tmp.name, "Tokanner")
+
+    def tearDown(self):
+        self.env.stop()
+        self.paths._migrated = False
+        self.paths.migration_note = None
+        self.paths._pending_legacy_cleanup.clear()
+        self.tmp.cleanup()
+
+    def test_moves_old_folder_and_renames_log(self):
+        os.makedirs(self.old)
+        for name, text in (("config.json", '{"x": 10}'), ("history.json", "{}"), ("tokencontroller.log", "linha")):
+            with open(os.path.join(self.old, name), "w", encoding="utf-8") as fh:
+                fh.write(text)
+        self.assertEqual(self.paths.app_dir(), self.new)
+        self.assertFalse(os.path.exists(self.old))
+        self.assertTrue(os.path.exists(os.path.join(self.new, "config.json")))
+        self.assertTrue(os.path.exists(os.path.join(self.new, "tokanner.log")))
+        self.assertIn("movida", self.paths.migration_note)
+
+    def test_nothing_to_migrate(self):
+        self.assertEqual(self.paths.app_dir(), self.new)
+        self.assertIsNone(self.paths.migration_note)
+
+    def test_never_overwrites_existing_new_folder(self):
+        os.makedirs(self.old)
+        os.makedirs(self.new)
+        with open(os.path.join(self.new, "config.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"novo": true}')
+        self.paths.app_dir()
+        self.assertTrue(os.path.exists(self.old))                  # não mexe: o Tokanner já tem dados
+        with open(os.path.join(self.new, "config.json"), encoding="utf-8") as fh:
+            self.assertIn("novo", fh.read())
+
+    def test_finish_brings_final_config_and_removes_old(self):
+        os.makedirs(self.old)
+        os.makedirs(self.new)
+        with open(os.path.join(self.old, "config.json"), "w", encoding="utf-8") as fh:
+            fh.write('{"x": 99}')                                   # posição salva pela cópia antiga ao sair
+        self.paths._pending_legacy_cleanup.append(self.old)
+        note = self.paths.finish_legacy_migration()
+        self.assertIn("removida", note)
+        self.assertFalse(os.path.exists(self.old))
+        with open(os.path.join(self.new, "config.json"), encoding="utf-8") as fh:
+            self.assertIn("99", fh.read())
 
 
 class MiscTests(unittest.TestCase):
@@ -242,6 +304,28 @@ class MiscTests(unittest.TestCase):
             c2 = Config.load()
             self.assertEqual(c2.crit_percent, 80)
             self.assertEqual(c2.opacity, 1.0)
+
+
+
+class WindowNowTest(unittest.TestCase):
+    def test_elapsed_and_text(self):
+        now = 1_000_000_000_000
+        g = Gauge(value=8, reset_at=now + (3 * 60 + 54) * MIN, window_ms=FIVE_HOURS_MS)
+        self.assertEqual(g.elapsed_ms(now), 66 * MIN)
+        self.assertAlmostEqual(g.elapsed_pct(now), 22.0)
+        self.assertEqual(fmt.window_now(g.elapsed_ms(now), g.window_ms), "agora: 1h 06min de 5h")
+        w = Gauge(value=53, reset_at=now + 60 * MIN, window_ms=WEEK_MS)
+        self.assertEqual(fmt.window_now(w.elapsed_ms(now), w.window_ms), "agora: dia 7 de 7")
+        w2 = Gauge(value=1, reset_at=now + WEEK_MS - 1, window_ms=WEEK_MS)
+        self.assertEqual(fmt.window_now(w2.elapsed_ms(now), w2.window_ms), "agora: dia 1 de 7")
+
+    def test_unknown_window(self):
+        self.assertIsNone(Gauge(value=1, reset_at=None, window_ms=WEEK_MS).elapsed_ms(0))
+        self.assertIsNone(Gauge(value=1, reset_at=5).elapsed_pct(0))
+        self.assertEqual(fmt.window_now(None, WEEK_MS), "")
+
+    def test_money(self):
+        self.assertEqual((fmt.money(23.58), fmt.money(500), fmt.money(5, "EUR")), ("$23.58", "$500", "EUR 5"))
 
 
 if __name__ == "__main__":

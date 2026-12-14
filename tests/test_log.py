@@ -8,8 +8,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from tokencontroller.core import log  # noqa: E402
-from tokencontroller.sources.api import ApiResult, ApiUsageClient  # noqa: E402
+from tokanner.core import log  # noqa: E402
+from tokanner.sources.api import ApiResult, ApiUsageClient  # noqa: E402
 
 
 class LogTests(unittest.TestCase):
@@ -24,20 +24,20 @@ class LogTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def read(self):
-        for h in log.get("tokencontroller").handlers:
+        for h in log.get("tokanner").handlers:
             h.flush()
         with open(self.path, encoding="utf-8") as fh:
             return fh.read()
 
     def test_writes_messages_with_level_and_module(self):
-        log.get("tokencontroller.teste").warning("algo estranho: %s", 42)
+        log.get("tokanner.teste").warning("algo estranho: %s", 42)
         text = self.read()
         self.assertIn("WARNING", text)
-        self.assertIn("tokencontroller.teste: algo estranho: 42", text)
+        self.assertIn("tokanner.teste: algo estranho: 42", text)
 
     def test_setup_twice_keeps_one_handler(self):
         log.setup(path=self.path)
-        self.assertEqual(len(log.get("tokencontroller").handlers), 1)
+        self.assertEqual(len(log.get("tokanner").handlers), 1)
 
     def test_uncaught_exception_goes_to_log(self):
         try:
