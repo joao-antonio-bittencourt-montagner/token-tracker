@@ -13,11 +13,13 @@ import time
 from dataclasses import dataclass
 from typing import List, Optional
 
+from .sources.antigravity import AntigravityLogScanner, AntigravityUsageClient
 from .sources.api import ApiResult, ApiUsageClient, DEFAULT_UA, credentials_paths
 from .sources.code_logs import CodeLogScanner, CodeUsage
-from .sources.codex_logs import CodexLogScanner, CodexUsage
+from .sources.codex_logs import CodexLimits, CodexLogScanner, CodexUsage
 from .core.config import Config
-from .core.paths import app_dir, claude_code_roots, codex_session_dirs, desktop_usage_file
+from .core.paths import (antigravity_cli_path, antigravity_conversation_dirs, app_dir,
+                         claude_code_roots, codex_session_dirs, desktop_usage_file)
 from .sources.desktop import (HOUR_MS, WEEK_MS, Gauge, PlanStatus, PlanUsageReader, Sample, burn_rate)
 
 KEEP_HISTORY_MS = 35 * 86400 * 1000
@@ -28,11 +30,12 @@ class Snapshot:
     plan: PlanStatus
     code: CodeUsage
     taken_at: float
-    codex: Optional[CodexUsage] = None   # None = Codex não está entre as IAs exibidas
-    show_claude: bool = True             # False = Claude não exibido (e sem consulta ao servidor)
+    codex: Optional[CodexUsage] = None        # None = Codex não está entre as IAs exibidas
+    antigravity: Optional[CodexUsage] = None  # None = Antigravity/Gemini não está entre as IAs exibidas
+    show_claude: bool = True                  # False = Claude não exibido (e sem consulta ao servidor)
 
 
-AIS = (("claude", "Claude"), ("codex", "Codex"))     # IAs que o painel sabe mostrar, nesta ordem
+AIS = (("claude", "Claude"), ("codex", "Codex"), ("antigravity", "Antigravity"))
 
 
 def claude_present(cfg: Config) -> bool:
@@ -43,13 +46,20 @@ def claude_present(cfg: Config) -> bool:
     return os.path.exists(desktop_usage_file(cfg.desktop_file))
 
 
+def antigravity_present(cfg: Config) -> bool:
+    """Há sinal do Antigravity/Gemini nesta máquina? (`agy` CLI ou bancos de conversa)"""
+    return bool(antigravity_cli_path(cfg.antigravity_cli) or antigravity_conversation_dirs(cfg.antigravity_dirs))
+
+
 def selected_ais(cfg: Config) -> List[str]:
-    """IAs exibidas. Sem escolha salva: a primeira instalada (Claude, senão Codex)."""
+    """IAs exibidas. Sem escolha salva: a primeira instalada (Claude, Codex ou Antigravity)."""
     if cfg.ais:
         return [k for k, _ in AIS if k in cfg.ais]
     if claude_present(cfg):
         return ["claude"]
-    return ["codex"] if codex_session_dirs() else ["claude"]
+    if codex_session_dirs():
+        return ["codex"]
+    return ["antigravity"] if antigravity_present(cfg) else ["claude"]
 
 
 class ApiHistory:
@@ -89,7 +99,15 @@ class UsageService:
                                   cache_path=os.path.join(app_dir(), "last_usage.json"))
         self.api_history = ApiHistory()
         self.codex = CodexLogScanner(codex_session_dirs(), cfg.retention_days)
+        self.ag_scanner = AntigravityLogScanner(antigravity_conversation_dirs(cfg.antigravity_dirs),
+                                                cfg.retention_days)
+        self.ag_api = AntigravityUsageClient(cfg.api_interval_seconds,
+                                             cache_path=os.path.join(app_dir(), "last_antigravity_usage.json"))
+        self.ag_history = ApiHistory(os.path.join(app_dir(), "antigravity_history.json"))
+        self.codex_history = ApiHistory(os.path.join(app_dir(), "codex_history.json"))
         self._last_saved_fetch: Optional[float] = None
+        self._last_saved_ag_fetch: Optional[float] = None
+        self._last_saved_cx_fetch: Optional[float] = None
         self.last_source = "local"
 
     def apply_config(self, cfg: Config) -> None:
@@ -100,12 +118,17 @@ class UsageService:
         self.scanner.retention_s = cfg.retention_days * 86400
         self.scanner.set_roots(claude_code_roots(cfg.claude_code_dirs))
         self.codex.retention_s = cfg.retention_days * 86400
+        self.ag_scanner.retention_s = cfg.retention_days * 86400
+        self.ag_scanner.set_roots(antigravity_conversation_dirs(cfg.antigravity_dirs))
         self.api.interval = max(60, int(cfg.api_interval_seconds))
         self.api.user_agent = cfg.api_user_agent or DEFAULT_UA
         self.api.force()
+        self.ag_api.interval = max(15, int(cfg.api_interval_seconds))
+        self.ag_api.force()
 
     def force_refresh(self) -> None:
         self.api.force()
+        self.ag_api.force()
 
     # ------------------------------------------------------------------
     def snapshot(self, now: Optional[float] = None) -> Snapshot:
@@ -115,10 +138,36 @@ class UsageService:
         if "codex" in ais:
             self.codex.set_roots(codex_session_dirs())
             codex = self.codex.scan(now)
+            if codex.limits and codex.limits.read_at and codex.limits.read_at != self._last_saved_cx_fetch:
+                self._last_saved_cx_fetch = codex.limits.read_at
+                wins = codex.limits.windows
+                fh_v = wins[0].percent if len(wins) > 0 else 0.0
+                sd_v = wins[1].percent if len(wins) > 1 else 0.0
+                try:
+                    self.codex_history.add(int(codex.limits.read_at * 1000), fh_v, sd_v)
+                except OSError:
+                    pass
+        antigravity = None
+        if "antigravity" in ais:
+            self.ag_scanner.set_roots(antigravity_conversation_dirs(self.cfg.antigravity_dirs))
+            ag_limits = self.ag_api.fetch(antigravity_cli_path(self.cfg.antigravity_cli), now)
+            antigravity = self.ag_scanner.scan(now, limits=ag_limits)
+            if not antigravity.error and self.ag_api.error and ag_limits is None:
+                antigravity.error = self.ag_api.error
+            if ag_limits and ag_limits.read_at and ag_limits.read_at != self._last_saved_ag_fetch:
+                self._last_saved_ag_fetch = ag_limits.read_at
+                wins = ag_limits.windows
+                fh_v = wins[0].percent if len(wins) > 0 else 0.0
+                sd_v = wins[1].percent if len(wins) > 1 else 0.0
+                try:
+                    self.ag_history.add(int(ag_limits.read_at * 1000), fh_v, sd_v)
+                except OSError:
+                    pass
         if "claude" not in ais:
-            # Claude não exibido (ex.: quem só usa o ChatGPT): nada de rede nem de leitura
+            # Claude não exibido: nada de rede nem de leitura
             plan = PlanStatus(error="Claude não exibido", source="local")
-            return Snapshot(plan=plan, code=CodeUsage(), taken_at=now, codex=codex, show_claude=False)
+            return Snapshot(plan=plan, code=CodeUsage(), taken_at=now, codex=codex,
+                            antigravity=antigravity, show_claude=False)
         roots = claude_code_roots(self.cfg.claude_code_dirs)
         self.scanner.set_roots(roots)
         path = desktop_usage_file(self.cfg.desktop_file)
@@ -140,7 +189,7 @@ class UsageService:
                     plan.api_error = err
         self.last_source = plan.source
         code = self.scanner.scan(now)
-        return Snapshot(plan=plan, code=code, taken_at=now, codex=codex)
+        return Snapshot(plan=plan, code=code, taken_at=now, codex=codex, antigravity=antigravity)
 
     def _from_api(self, res: ApiResult, now: float) -> PlanStatus:
         now_ms = int(now * 1000)
@@ -182,7 +231,52 @@ class UsageService:
         st.api_error = res.error            # erro passageiro mantendo o último valor bom
         return st
 
-    def history(self, since_ms: int) -> List[Sample]:
+    def history(self, since_ms: int, ai: Optional[str] = None) -> List[Sample]:
+        if ai == "antigravity":
+            return self.ag_history.rows(since_ms)
+        if ai == "codex":
+            return self.codex_history.rows(since_ms)
         if self.last_source == "servidor":
             return self.api_history.rows(since_ms)
         return self.plan_reader.history(self.cfg.org, since_ms)
+
+
+def plan_from_secondary(usage: Optional[CodexUsage], *, source: str, path: str,
+                        now: float, missing_msg: str) -> PlanStatus:
+    """Converte limites de Codex/Antigravity (`CodexUsage`) em `PlanStatus` para a janela de detalhes."""
+    if usage is None:
+        return PlanStatus(error=missing_msg, source=source, path=path)
+    lim = usage.limits
+    if lim is None or not lim.windows:
+        return PlanStatus(error=usage.error or "Sem leitura de limites ainda.", source=source, path=path)
+    now_ms = int(now * 1000)
+    read_ms = int((lim.read_at or now) * 1000)
+    wins = lim.windows
+
+    def _to_gauge(idx: int) -> Gauge:
+        if idx >= len(wins):
+            return Gauge()
+        w = wins[idx]
+        reset_ms = None if w.resets_at is None else int(w.resets_at * 1000)
+        return Gauge(
+            value=w.percent,
+            reset_at=reset_ms,
+            reset_exact=reset_ms is not None,
+            already_reset=w.already_reset,
+            window_ms=(w.window_minutes * 60 * 1000) if w.window_minutes else HOUR_MS,
+        )
+
+    st = PlanStatus(
+        ok=True,
+        source=source,
+        org=lim.plan or source,
+        orgs=[lim.plan or source],
+        updated_at=read_ms,
+        path=path,
+    )
+    st.five_hour = _to_gauge(0)
+    st.weekly = _to_gauge(1)
+    if st.weekly.reset_at is not None and not st.weekly.already_reset:
+        elapsed = 1.0 - (st.weekly.reset_at - now_ms) / WEEK_MS
+        st.weekly.pace = st.weekly.value - max(0.0, min(1.0, elapsed)) * 100.0
+    return st

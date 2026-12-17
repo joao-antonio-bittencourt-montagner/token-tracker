@@ -271,24 +271,36 @@ class QtApp:
         self.panel.render(s, self.cfg.warn_percent, self.cfg.crit_percent)
         p = s.plan
         cx_wins = s.codex.limits.windows if s.codex is not None and s.codex.limits else []
+        ag_wins = s.antigravity.limits.windows if s.antigravity is not None and s.antigravity.limits else []
         if self.tray is not None:
             tip = ["Tokanner"]
             if p.ok and s.show_claude:
                 tip.append(f"Claude · sessão {p.five_hour.value:.0f}%  ·  semana {p.weekly.value:.0f}%")
             if cx_wins:
                 tip.append("Codex · " + "  ·  ".join(f"{w.label} {w.percent:.0f}%" for w in cx_wins))
+            if ag_wins:
+                tip.append("Antigravity · " + "  ·  ".join(f"{w.label} {w.percent:.0f}%" for w in ag_wins))
             # o anel da bandeja mostra a 1ª IA exibida
-            v = p.five_hour.value if (p.ok and s.show_claude) else (
-                cx_wins[0].percent if cx_wins and not s.show_claude else None)
+            first_ai = selected_ais(self.cfg)[0]
+            if first_ai == "claude" and p.ok:
+                v = p.five_hour.value
+            elif first_ai == "codex" and cx_wins:
+                v = cx_wins[0].percent
+            elif first_ai == "antigravity" and ag_wins:
+                v = ag_wins[0].percent
+            else:
+                v = None
             self.tray.setIcon(ring_icon(v, T.FAINT if v is None else
                                         T.level_color(v, self.cfg.warn_percent, self.cfg.crit_percent)))
             self.tray.setToolTip("\n".join(tip))
-        if alerts and p.ok:
+        if alerts and p.ok and s.show_claude:
             self._check_alert("fh", "Sessão (5h)", p.five_hour.value)
             self._check_alert("sd", "Semana", p.weekly.value)
         if alerts:
             for i, w in enumerate(cx_wins[:2]):
                 self._check_alert(f"cx{i}", f"Codex ({w.label})", w.percent)
+            for i, w in enumerate(ag_wins[:2]):
+                self._check_alert(f"ag{i}", f"Antigravity ({w.label})", w.percent)
 
     def _check_alert(self, key, label, value):
         warn, crit = self.cfg.warn_percent, self.cfg.crit_percent

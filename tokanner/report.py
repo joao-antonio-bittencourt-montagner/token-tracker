@@ -31,27 +31,28 @@ def to_dict(s: Snapshot) -> Dict:
         return {"input": t.input, "output": t.output, "cache_write": t.cache_write,
                 "cache_read": t.cache_read, "total": t.total, "messages": t.messages}
 
-    cx = s.codex
-    codex = None
-    if cx is not None:
-        lim = cx.limits
-        codex = {
-            "folders": cx.roots, "files": cx.files, "error": cx.error,
+    def secondary_dict(ux):
+        if ux is None:
+            return None
+        lim = ux.limits
+        return {
+            "folders": ux.roots, "files": ux.files, "error": ux.error,
             "plan": lim.plan if lim else None,
             "limits_age_seconds": None if lim is None or lim.read_at is None else round(lim.age_s(now)),
             "limits": [{"window": w.label, "window_minutes": w.window_minutes, "percent": round(w.percent, 1),
                         "reset_in_min": None if w.resets_at is None else round(w.reset_in_s(now) / 60),
                         "already_reset": w.already_reset} for w in (lim.windows if lim else [])],
-            "last_5h": tot(cx.totals(now - 5 * 3600)),
-            "today": tot(cx.totals(start_of_today(now))),
-            "last_7d": tot(cx.totals(now - 7 * 86400)),
-            "by_model_7d": {m: tot(t) for m, t in cx.by_model(now - 7 * 86400)},
-            "by_project_7d": {m: tot(t) for m, t in cx.by_project(now - 7 * 86400)},
+            "last_5h": tot(ux.totals(now - 5 * 3600)),
+            "today": tot(ux.totals(start_of_today(now))),
+            "last_7d": tot(ux.totals(now - 7 * 86400)),
+            "by_model_7d": {m: tot(t) for m, t in ux.by_model(now - 7 * 86400)},
+            "by_project_7d": {m: tot(t) for m, t in ux.by_project(now - 7 * 86400)},
         }
 
     return {
         "generated_at": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
-        "codex": codex,
+        "codex": secondary_dict(s.codex),
+        "antigravity": secondary_dict(s.antigravity),
         "plan": {"ok": p.ok, "error": p.error, "source": p.source, "api_error": p.api_error,
                  "products": {x.label: x.percent for x in p.products}, "file": p.path, "org": p.org,
                  "credits": [{"label": x.label, "used": round(x.used, 2), "limit": x.limit,
@@ -83,32 +84,37 @@ def to_text(s: Snapshot) -> str:
     if s.show_claude:
         _claude_text(s, out)
     if s.codex is not None:
-        _codex_text(s, out)
+        _secondary_text(s.taken_at, s.codex, "Codex (ChatGPT) - arquivos locais",
+                        "só mudam quando o Codex é usado",
+                        "sem uso recente do Codex (aparecem depois de usá-lo)", out)
+    if s.antigravity is not None:
+        _secondary_text(s.taken_at, s.antigravity, "Antigravity (Gemini) - agy usage + bancos locais",
+                        "via `agy usage`",
+                        "sem leitura de `agy usage`", out)
     out.append("")
     return "\n".join(out)
 
 
-def _codex_text(s: Snapshot, out: List[str]) -> None:
-    now, cx = s.taken_at, s.codex
-    lim = cx.limits
-    out.append("\n[ Codex (ChatGPT) - arquivos locais" + (f", plano {lim.plan}" if lim and lim.plan else "") + " ]")
-    if cx.error and not cx.entries:
-        out.append(f"  {cx.error}")
+def _secondary_text(now: float, ux, header: str, age_note: str, empty_note: str, out: List[str]) -> None:
+    lim = ux.limits
+    out.append(f"\n[ {header}" + (f", plano {lim.plan}" if lim and lim.plan else "") + " ]")
+    if ux.error and not ux.entries:
+        out.append(f"  {ux.error}")
         return
     if lim:
         for w in lim.windows:
             reset = "zerou" if w.already_reset else (
                 fmt.duration(int(w.reset_in_s(now) * 1000)) if w.resets_at is not None else "?")
             out.append(f"  {w.label:<11} {_bar(w.percent)} {fmt.pct(w.percent):>4}  reseta em {reset}")
-        out.append(f"  Limites lidos {fmt.age(lim.age_s(now))} (só mudam quando o Codex é usado)")
+        out.append(f"  Limites lidos {fmt.age(lim.age_s(now))} ({age_note})")
     else:
-        out.append("  Limites: sem uso recente do Codex (aparecem depois de usá-lo)")
+        out.append(f"  Limites: {empty_note}")
     for label, since in (("Últimas 5h", now - 5 * 3600), ("Hoje      ", start_of_today(now)),
                          ("Últimos 7d", now - 7 * 86400)):
-        t = cx.totals(since)
+        t = ux.totals(since)
         out.append(f"  {label}: {fmt.tokens(t.total):>10} total | entrada {fmt.tokens(t.input)}"
                    f" | saída {fmt.tokens(t.output)} | cache lido {fmt.tokens(t.cache_read)} | {t.messages} respostas")
-    models = cx.by_model(now - 7 * 86400)
+    models = ux.by_model(now - 7 * 86400)
     if models:
         out.append("  Por modelo (7d):")
         for m, t in models:

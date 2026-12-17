@@ -33,7 +33,9 @@ class Config:
     data_source: str = "auto"            # auto = servidor (exato) com reserva local | api | local
     api_interval_seconds: int = 120      # consulta ao servidor no máximo a cada N s (mín. 60)
     api_user_agent: str = ""             # vazio = "Tokanner/..." (honesto)
-    ais: List[str] = field(default_factory=list)   # IAs no painel ("claude", "codex"); vazio = a 1ª instalada
+    ais: List[str] = field(default_factory=list)   # IAs no painel ("claude", "codex", "antigravity"); vazio = 1ª instalada
+    antigravity_cli: str = ""            # caminho opcional do executável `agy` (vazio = automático)
+    antigravity_dirs: List[str] = field(default_factory=list)  # pastas extras de conversas do Antigravity
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -80,6 +82,8 @@ class Config:
             self.data_source = "auto"
         if not isinstance(self.ais, list):
             self.ais = []
-        self.ais = [a for a in dict.fromkeys(self.ais) if a in ("claude", "codex")]
+        self.ais = [a for a in dict.fromkeys(self.ais) if a in ("claude", "codex", "antigravity")]
         if not isinstance(self.claude_code_dirs, list):
             self.claude_code_dirs = []
+        if not isinstance(self.antigravity_dirs, list):
+            self.antigravity_dirs = []

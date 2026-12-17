@@ -48,7 +48,9 @@ class SettingsDialog(QDialog):
         form.addRow(_section("IAs no painel"))
         shown = selected_ais(cfg)
         self.ai_checks = {}
-        for key, label in (("claude", "Claude (plano e Claude Code)"), ("codex", "Codex (ChatGPT)")):
+        for key, label in (("claude", "Claude (plano e Claude Code)"),
+                           ("codex", "Codex (ChatGPT)"),
+                           ("antigravity", "Antigravity (Gemini)")):
             cb = QCheckBox(label)
             cb.setChecked(key in shown)
             form.addRow("", cb)
@@ -104,6 +106,9 @@ class SettingsDialog(QDialog):
         self.dirs = QLineEdit("; ".join(cfg.claude_code_dirs))
         self.dirs.setPlaceholderText("~/.claude é detectado sozinho")
         form.addRow("Pastas extras do Claude Code", self.dirs)
+        self.agy_cli = QLineEdit(cfg.antigravity_cli)
+        self.agy_cli.setPlaceholderText("automático (agy no PATH ou ~/.gemini)")
+        form.addRow("Executável do Antigravity (agy)", self.agy_cli)
         self.days = QSpinBox(minimum=1, maximum=365, suffix=" dias", value=cfg.retention_days)
         form.addRow("Histórico do Claude Code", self.days)
 
@@ -145,6 +150,7 @@ class SettingsDialog(QDialog):
                       opacity=self.opacity.value() / 100,
                       desktop_file=self.desktop.text().strip(),
                       claude_code_dirs=[x.strip() for x in self.dirs.text().split(";") if x.strip()],
+                      antigravity_cli=self.agy_cli.text().strip(),
                       retention_days=self.days.value())
         if os.name == "nt" and self.autostart.isChecked() != autostart.enabled():
             autostart.set_enabled(self.autostart.isChecked())

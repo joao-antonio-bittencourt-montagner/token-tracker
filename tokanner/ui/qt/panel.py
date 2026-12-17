@@ -22,7 +22,7 @@ from ...service import AIS, Snapshot
 from . import theme as T
 from .widgets import IconButton, MiniBar, RingGauge
 
-AI_COLOR = {"claude": T.ACCENT, "codex": T.CODEX}
+AI_COLOR = {"claude": T.ACCENT, "codex": T.CODEX, "antigravity": T.ANTIGRAVITY}
 
 SHADOW = 14                 # margem transparente em volta do cartão (sombra + área de agarrar a borda)
 GRIP = SHADOW + 4           # distância da borda da janela que conta como "borda" para redimensionar
@@ -303,8 +303,11 @@ class Panel(QWidget):
         self.code_5h, self.code_5h_sub = self._tile(tiles, "ÚLTIMAS 5H")
         v.addLayout(tiles)
 
-        self.codex_box = self._build_codex()
+        self.ai_tiles = {}
+        self.codex_box = self._build_ai_tile("codex", "CODEX · CHATGPT", T.CODEX)
         outer.addWidget(self.codex_box)
+        self.antigravity_box = self._build_ai_tile("antigravity", "ANTIGRAVITY · GEMINI", T.ANTIGRAVITY)
+        outer.addWidget(self.antigravity_box)
 
         foot = self._lay(QHBoxLayout(), (4, 0, 4, 0), 7)
         self.dot = self._reg(StatusDot())
@@ -358,22 +361,22 @@ class Panel(QWidget):
             row["sub"].setText(f"reseta {_when(c.reset_ms)}" if c.reset_ms else "")
             row["sub"].setVisible(bool(c.reset_ms))
 
-    def _build_codex(self) -> QWidget:
-        """Seção do Codex (assinatura do ChatGPT): anéis das janelas de limite + tokens de hoje."""
+    def _build_ai_tile(self, key: str, title: str, color: QColor) -> QWidget:
+        """Seção de limites + tokens de hoje para uma IA secundária (Codex ou Antigravity)."""
         t = Tile()
         tl = self._lay(QVBoxLayout(t), (12, 9, 12, 10), 6)
         head = self._lay(QHBoxLayout(), (0, 0, 0, 0), 6)
         dot = self._reg(StatusDot())
-        dot.set_color(T.CODEX)
+        dot.set_color(color)
         head.addWidget(dot, 0, Qt.AlignVCenter)
-        head.addWidget(self._label("CODEX · CHATGPT", 7, QFont.DemiBold, T.MUTED, caps=True))
+        head.addWidget(self._label(title, 7, QFont.DemiBold, T.MUTED, caps=True))
         head.addStretch(1)
-        self.cx_plan = self._label("", 7, QFont.DemiBold, T.CODEX, caps=True)
-        head.addWidget(self.cx_plan)
+        plan_lbl = self._label("", 7, QFont.DemiBold, color, caps=True)
+        head.addWidget(plan_lbl)
         tl.addLayout(head)
 
         row = self._lay(QHBoxLayout(), (0, 0, 0, 0), 10)
-        self.cx_cols = []
+        cols = []
         for _ in range(2):
             col = QWidget()
             h = self._lay(QHBoxLayout(col), (0, 0, 0, 0), 8)
@@ -388,12 +391,13 @@ class Panel(QWidget):
             txt.addStretch(1)
             h.addLayout(txt, 1)
             row.addWidget(col, 1)
-            self.cx_cols.append((col, ring, l1, l2))
+            cols.append((col, ring, l1, l2))
         tl.addLayout(row)
-        self.cx_tokens = self._label("", 8, QFont.Normal, T.MUTED)
-        self.cx_tokens.setWordWrap(True)
-        tl.addWidget(self.cx_tokens)
+        tokens_lbl = self._label("", 8, QFont.Normal, T.MUTED)
+        tokens_lbl.setWordWrap(True)
+        tl.addWidget(tokens_lbl)
         self._tiles = getattr(self, "_tiles", []) + [t]
+        self.ai_tiles[key] = {"plan": plan_lbl, "cols": cols, "tokens": tokens_lbl}
         return t
 
     def _tile(self, parent_lay, title: str):
@@ -448,6 +452,7 @@ class Panel(QWidget):
         self.claude_box.setVisible("claude" in self.ais)
         self.claude_title.setVisible(multi)
         self.codex_box.setVisible("codex" in self.ais)
+        self.antigravity_box.setVisible("antigravity" in self.ais)
         self._relayout()
 
     def _ai_menu(self) -> None:
@@ -581,9 +586,22 @@ class Panel(QWidget):
         if "claude" in self.ais:
             self._render_claude(s, warn, crit, now)
         if "codex" in self.ais:
-            self._render_codex(s, warn, crit, now)
+            self._render_ai_tile(
+                "codex", s.codex, "codex", "sem uso recente do Codex", "Codex não encontrado",
+                "Os limites vêm da última resposta do Codex nesta máquina; "
+                "só mudam quando o Codex é usado. O ChatGPT do site/app não entra aqui.",
+                warn, crit, now,
+            )
+        if "antigravity" in self.ais:
+            self._render_ai_tile(
+                "antigravity", s.antigravity, "agy", "sem leitura do Antigravity", "Antigravity não encontrado",
+                "Os limites vêm do comando `agy usage` e os tokens vêm dos bancos locais do Antigravity.",
+                warn, crit, now,
+            )
         if self.ais[0] == "codex":
-            self._codex_footer(s, now)        # o rodapé fala da 1ª IA exibida
+            self._secondary_footer(s.codex, "Codex · arquivos locais", T.CODEX, now)
+        elif self.ais[0] == "antigravity":
+            self._secondary_footer(s.antigravity, "Antigravity · agy usage", T.ANTIGRAVITY, now)
         self._relayout()
 
     def _render_claude(self, s: Snapshot, warn: float, crit: float, now: float) -> None:
@@ -681,24 +699,25 @@ class Panel(QWidget):
             row["l1"].setText("")
             row["l2"].setText(text if not p.ok else "")
 
-    def _render_codex(self, s: Snapshot, warn: float, crit: float, now: float) -> None:
-        cx = s.codex
-        wins = cx.limits.windows[:2] if cx is not None and cx.limits else []
-        row = self.crow["codex"]
-        for i, (col, ring, l1, l2) in enumerate(self.cx_cols):
+    def _render_ai_tile(self, key: str, usage, empty_cap: str, empty_msg: str, missing_msg: str,
+                        tooltip: str, warn: float, crit: float, now: float) -> None:
+        tile = self.ai_tiles[key]
+        wins = usage.limits.windows[:2] if usage is not None and usage.limits else []
+        row = self.crow[key]
+        for i, (col, ring, l1, l2) in enumerate(tile["cols"]):
             mini = row["rings"][i]
-            if i > 0 and i >= len(wins):          # plano grátis: uma janela só
+            if i > 0 and i >= len(wins):
                 col.setVisible(False)
                 mini.setVisible(False)
                 continue
             col.setVisible(True)
             mini.setVisible(True)
-            if i >= len(wins):          # sem leitura de limites (sem uso recente ou Codex ausente)
+            if i >= len(wins):
                 ring.set_value(None, T.FAINT)
                 mini.set_value(None, T.FAINT)
-                mini.caption = "codex"
+                mini.caption = empty_cap
                 l1.setText("limites")
-                l2.setText("sem uso recente do Codex" if cx is not None else "Codex não encontrado")
+                l2.setText(empty_msg if usage is not None else missing_msg)
                 continue
             w = wins[i]
             color = T.level_color(w.percent, warn, crit)
@@ -713,15 +732,14 @@ class Panel(QWidget):
                 l2.setText(f"reseta {_when(int(w.resets_at * 1000))}" + (
                     f" · {fmt.duration(int(rest * 1000))}" if rest is not None and rest < 86400 else "")
                     if w.resets_at is not None else "")
-        lim = cx.limits if cx is not None else None
-        td = cx.totals(start_of_today(now)) if cx is not None else None
-        self.cx_plan.setText(f"plano {lim.plan}" if lim and lim.plan else "")
+        lim = usage.limits if usage is not None else None
+        td = usage.totals(start_of_today(now)) if usage is not None else None
+        tile["plan"].setText(f"plano {lim.plan}" if lim and lim.plan else "")
         parts = [f"hoje {fmt.tokens(td.total)} tokens · {td.messages} respostas"] if td else []
         if lim and lim.read_at:
             parts.append(f"limites lidos {fmt.age(lim.age_s(now))}")
-        self.cx_tokens.setText(" · ".join(parts))
-        self.cx_tokens.setToolTip("Os limites vêm da última resposta do Codex nesta máquina; "
-                                  "só mudam quando o Codex é usado. O ChatGPT do site/app não entra aqui.")
+        tile["tokens"].setText(" · ".join(parts))
+        tile["tokens"].setToolTip(tooltip)
         first = wins[0] if wins else None
         tokens_today = f"hoje {fmt.tokens(td.total)} tokens" if td else ""
         if first is not None and first.resets_at is not None:
@@ -730,13 +748,13 @@ class Panel(QWidget):
             rest = first.reset_in_s(now)
             row["l2"].setText(f"em {fmt.duration(int(rest * 1000))}" if rest is not None else tokens_today)
         else:
-            row["l1"].setText("renovado" if first is not None else ("sem leitura" if cx is not None else "não encontrado"))
+            row["l1"].setText("renovado" if first is not None else ("sem leitura" if usage is not None else "não encontrado"))
             row["l2"].setText(tokens_today)
 
-    def _codex_footer(self, s: Snapshot, now: float) -> None:
-        lim = s.codex.limits if s.codex is not None else None
-        self.dot.set_color(T.CODEX)
-        self.status.setText("Codex · arquivos locais" + (f" · {fmt.age(lim.age_s(now))}" if lim and lim.read_at else ""))
+    def _secondary_footer(self, usage, label: str, color: QColor, now: float) -> None:
+        lim = usage.limits if usage is not None else None
+        self.dot.set_color(color)
+        self.status.setText(label + (f" · {fmt.age(lim.age_s(now))}" if lim and lim.read_at else ""))
         self.status.setToolTip("")
         self.dot.setToolTip("")
 

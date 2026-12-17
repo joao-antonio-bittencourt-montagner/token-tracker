@@ -10,6 +10,7 @@ MUTED = QColor("#8b8b98")
 FAINT = QColor("#5c5c68")
 ACCENT = QColor("#d97757")      # laranja
 CODEX = QColor("#5eead4")       # verde-água: marca a seção do Codex / ChatGPT
+ANTIGRAVITY = QColor("#818cf8") # índigo: marca a seção do Antigravity / Gemini
 OK = QColor("#4ade80")
 WARN = QColor("#fbbf24")
 CRIT = QColor("#f87171")

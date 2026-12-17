@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 from typing import List, Optional
 
@@ -240,5 +241,57 @@ def claude_code_roots(overrides: Optional[List[str]] = None) -> List[str]:
             continue
         seen.add(real)
         if os.path.isdir(os.path.join(c, "projects")):
+            out.append(c)
+    return out
+
+
+def antigravity_cli_path(override: Optional[str] = None) -> Optional[str]:
+    """Localiza o executável `agy` (Antigravity CLI) dinamicamente nesta máquina."""
+    if override and override.strip():
+        cand = os.path.expandvars(os.path.expanduser(override.strip()))
+        if os.path.isfile(cand):
+            return cand
+        return shutil.which(cand)
+
+    resolved = shutil.which("agy")
+    if resolved:
+        return resolved
+
+    home = os.path.expanduser("~")
+    exe = "agy.exe" if sys.platform.startswith("win") else "agy"
+    candidates = [
+        os.path.join(home, ".gemini", "antigravity-cli", "bin", exe),
+        os.path.join(home, ".local", "bin", exe),
+    ]
+    if sys.platform.startswith("win"):
+        local = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
+        candidates.append(os.path.join(local, "agy", "bin", exe))
+    else:
+        candidates.append("/usr/local/bin/agy")
+
+    for c in candidates:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
+def antigravity_conversation_dirs(overrides: Optional[List[str]] = None) -> List[str]:
+    """Pastas de bancos de conversa do Antigravity/Gemini que existem nesta máquina."""
+    candidates: List[str] = []
+    for p in overrides or []:
+        if p and p.strip():
+            candidates.append(os.path.expandvars(os.path.expanduser(p.strip())))
+    home = os.path.expanduser("~")
+    candidates += [
+        os.path.join(home, ".gemini", "antigravity", "conversations"),
+        os.path.join(home, ".gemini", "antigravity-cli", "conversations"),
+    ]
+    seen, out = set(), []
+    for c in candidates:
+        real = os.path.normcase(os.path.abspath(c))
+        if real in seen:
+            continue
+        seen.add(real)
+        if os.path.isdir(c):
             out.append(c)
     return out
